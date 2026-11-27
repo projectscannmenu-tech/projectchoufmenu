@@ -1,0 +1,237 @@
+{
+  "info": {
+    "_postman_id": "bc8d6b2b-79d4-4d19-85c1-3ae96c3cb6ea",
+    "name": "MenuDigital API v1",
+    "description": "Smoke tests and request templates for the MenuDigital backend foundation. Sprint endpoints not implemented yet return HTTP 501.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    { "key": "baseUrl", "value": "http://localhost:5000/api/v1" },
+    { "key": "accessToken", "value": "" },
+    { "key": "establishmentId", "value": "64b000000000000000000001" },
+    { "key": "tableId", "value": "64b000000000000000000002" },
+    { "key": "categoryId", "value": "64b000000000000000000003" },
+    { "key": "productId", "value": "64b000000000000000000004" },
+    { "key": "orderId", "value": "64b000000000000000000005" },
+    { "key": "planId", "value": "64b000000000000000000006" },
+    { "key": "subscriptionId", "value": "64b000000000000000000007" },
+    { "key": "userId", "value": "64b000000000000000000008" },
+    { "key": "establishmentSlug", "value": "sample-cafe" }
+  ],
+  "item": [
+    {
+      "name": "Health",
+      "item": [
+        {
+          "name": "API health",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/health"
+          }
+        }
+      ]
+    },
+    {
+      "name": "Authentication",
+      "item": [
+        {
+          "name": "Register manager (pending approval)",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"fullName\": \"Sample Manager\",\n  \"email\": \"manager@example.com\",\n  \"password\": \"replace-with-a-secure-password\"\n}"
+            },
+            "url": "{{baseUrl}}/auth/register"
+          }
+        },
+        {
+          "name": "Login",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (pm.response.code === 200) {",
+                  "  pm.collectionVariables.set('accessToken', pm.response.json().data.accessToken);",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"manager@example.com\",\n  \"password\": \"replace-with-a-secure-password\"\n}"
+            },
+            "url": "{{baseUrl}}/auth/login"
+          }
+        },
+        {
+          "name": "Current user",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{accessToken}}" }],
+            "url": "{{baseUrl}}/auth/me"
+          }
+        }
+      ]
+    },
+    {
+      "name": "Establishments",
+      "item": [
+        {
+          "name": "List my establishments",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{accessToken}}" }],
+            "url": "{{baseUrl}}/establishments"
+          }
+        },
+        {
+          "name": "Create establishment",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{accessToken}}" },
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Sample Cafe\",\n  \"type\": \"Cafe\",\n  \"address\": \"1 Main Street\",\n  \"location\": { \"latitude\": 0, \"longitude\": 0 }\n}"
+            },
+            "url": "{{baseUrl}}/establishments"
+          }
+        }
+      ]
+    },
+    {
+      "name": "Sprint 2 - Menu and tables (scaffold)",
+      "item": [
+        {
+          "name": "Create category",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{accessToken}}" },
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Drinks\",\n  \"description\": \"Cold and hot drinks\",\n  \"displayOrder\": 0\n}"
+            },
+            "url": "{{baseUrl}}/establishments/{{establishmentId}}/categories"
+          }
+        },
+        {
+          "name": "Create product",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{accessToken}}" },
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"categoryId\": \"{{categoryId}}\",\n  \"name\": \"Tea\",\n  \"price\": \"2.50\",\n  \"imageUrl\": []\n}"
+            },
+            "url": "{{baseUrl}}/establishments/{{establishmentId}}/products"
+          }
+        },
+        {
+          "name": "Create table",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{accessToken}}" },
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": { "mode": "raw", "raw": "{\n  \"tableNumber\": \"1\"\n}" },
+            "url": "{{baseUrl}}/establishments/{{establishmentId}}/tables"
+          }
+        },
+        {
+          "name": "Generate table QR",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{accessToken}}" }],
+            "url": "{{baseUrl}}/establishments/{{establishmentId}}/tables/{{tableId}}/qr"
+          }
+        }
+      ]
+    },
+    {
+      "name": "Sprint 3 - Public menu and orders (scaffold)",
+      "item": [
+        {
+          "name": "Get table menu",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/public/establishments/{{establishmentSlug}}/tables/{{tableId}}/menu"
+          }
+        },
+        {
+          "name": "Place order",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"tableId\": \"{{tableId}}\",\n  \"items\": [\n    { \"productId\": \"{{productId}}\", \"quantity\": 2 }\n  ]\n}"
+            },
+            "url": "{{baseUrl}}/public/orders"
+          }
+        },
+        {
+          "name": "List establishment orders",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{accessToken}}" }],
+            "url": "{{baseUrl}}/establishments/{{establishmentId}}/orders"
+          }
+        }
+      ]
+    },
+    {
+      "name": "Sprint 4 - Administration (scaffold)",
+      "item": [
+        {
+          "name": "List managers",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{accessToken}}" }],
+            "url": "{{baseUrl}}/users/managers"
+          }
+        },
+        {
+          "name": "List subscription plans",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{accessToken}}" }],
+            "url": "{{baseUrl}}/subscription-plans"
+          }
+        },
+        {
+          "name": "List subscriptions",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{accessToken}}" }],
+            "url": "{{baseUrl}}/subscriptions"
+          }
+        },
+        {
+          "name": "Dashboard",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{accessToken}}" }],
+            "url": "{{baseUrl}}/admin/dashboard"
+          }
+        }
+      ]
+    }
+  ]
+}

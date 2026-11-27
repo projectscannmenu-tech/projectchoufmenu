@@ -1,0 +1,34 @@
+import { Router } from 'express';
+import { authRoutes } from '../modules/auth/auth.routes.js';
+import { userRoutes, waiterRoutes } from '../modules/users/users.routes.js';
+import { establishmentRoutes } from '../modules/establishments/establishments.routes.js';
+import { categoryRoutes } from '../modules/categories/categories.routes.js';
+import { productRoutes } from '../modules/products/products.routes.js';
+import { tableRoutes } from '../modules/tables/tables.routes.js';
+import { orderRoutes, publicOrderRoutes } from '../modules/orders/orders.routes.js';
+import { subscriptionPlanRoutes } from '../modules/subscription-plans/subscription-plans.routes.js';
+import { subscriptionRoutes } from '../modules/subscriptions/subscriptions.routes.js';
+import { dashboardRoutes } from '../modules/dashboard/dashboard.routes.js';
+import { publicMenuRoutes } from '../modules/public-menu/public-menu.routes.js';
+import { sendSuccess } from '../shared/utils/api-response.js';
+
+export const apiRoutes = Router();
+
+apiRoutes.get('/health', (_req, res) => sendSuccess(res, {
+  message: 'API is ready',
+  data: { status: 'ok' },
+}));
+apiRoutes.use('/auth', authRoutes);
+apiRoutes.use('/users', userRoutes);
+apiRoutes.use('/establishments', establishmentRoutes);
+apiRoutes.use('/establishments/:establishmentId/waiters', waiterRoutes);
+apiRoutes.use('/establishments/:establishmentId/categories', categoryRoutes);
+apiRoutes.use('/establishments/:establishmentId/products', productRoutes);
+apiRoutes.use('/establishments/:establishmentId/tables', tableRoutes);
+apiRoutes.use('/establishments/:establishmentId/orders', orderRoutes);
+apiRoutes.use('/public/establishments', publicMenuRoutes);
+apiRoutes.use('/public/orders', publicOrderRoutes);
+apiRoutes.use('/subscription-plans', subscriptionPlanRoutes);
+apiRoutes.use('/subscriptions', subscriptionRoutes);
+apiRoutes.use('/admin/dashboard', dashboardRoutes);
+
