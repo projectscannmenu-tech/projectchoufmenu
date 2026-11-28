@@ -218,7 +218,7 @@ const en = {
   'Créer un compte': 'Create an account',
   '14 jours pour tout essayer': 'Try everything for 14 days',
   'Votre nouvelle carte commence ici': 'Your new menu starts here',
-  'Créez votre accès démo et découvrez votre espace gérant.': 'Create your demo access and explore your owner dashboard.',
+  'Créez votre compte et découvrez votre espace gérant.': 'Create your account and explore your owner dashboard.',
   'Sans engagement': 'No commitment',
   'Votre nom': 'Your name',
   'Ex. Amira Ben Salem': 'e.g. Amira Ben Salem',
@@ -233,6 +233,17 @@ const en = {
   'Pensé pour les cafés et restaurants de Tunisie.': 'Made for cafes and restaurants in Tunisia.',
   'title': 'ChoufMenu — Your menu, made better',
   'description': 'ChoufMenu — a welcoming, simple digital menu for cafes and restaurants in Tunisia.',
+  'Adresse e-mail ou mot de passe invalide, ou compte non activé.': 'Email or password is incorrect, or the account is not activated.',
+  'Impossible de contacter le serveur. Vérifiez que l’API est démarrée.': 'Unable to reach the server. Make sure the API is running.',
+  'Le serveur ne peut pas traiter la demande pour le moment.': 'The server cannot process the request right now.',
+  'Un compte existe déjà avec cette adresse e-mail.': 'An account already exists with this email address.',
+  'Vérifiez les informations saisies puis réessayez.': 'Check the information you entered and try again.',
+  'Demande d’inscription envoyée': 'Registration request submitted',
+  'Votre demande a été enregistrée. Un administrateur doit activer votre compte avant que vous puissiez vous connecter.': 'Your request has been recorded. An administrator must activate your account before you can log in.',
+  'Retour à la connexion': 'Back to login',
+  'Vérification de la session…': 'Checking your session…',
+  'Connexion…': 'Signing in…',
+  'Inscription…': 'Creating account…',
 };
 
 const ar = {
@@ -450,7 +461,7 @@ const ar = {
   'Créer un compte': 'إنشاء حساب',
   '14 jours pour tout essayer': 'جرّب كل شيء لمدة 14 يومًا',
   'Votre nouvelle carte commence ici': 'قائمتك الجديدة تبدأ من هنا',
-  'Créez votre accès démo et découvrez votre espace gérant.': 'أنشئ دخولًا تجريبيًا واكتشف لوحة المدير.',
+  'Créez votre compte et découvrez votre espace gérant.': 'أنشئ حسابك واكتشف لوحة المدير.',
   'Sans engagement': 'دون التزام',
   'Votre nom': 'اسمك',
   'Ex. Amira Ben Salem': 'مثال: أميرة بن سالم',
@@ -465,6 +476,17 @@ const ar = {
   'Pensé pour les cafés et restaurants de Tunisie.': 'صُمم للمقاهي والمطاعم في تونس.',
   'title': 'ChoufMenu — قائمتك بحلّة أفضل',
   'description': 'ChoufMenu — قائمة رقمية سهلة وودودة للمقاهي والمطاعم في تونس.',
+  'Adresse e-mail ou mot de passe invalide, ou compte non activé.': 'البريد الإلكتروني أو كلمة المرور غير صحيحة، أو أن الحساب غير مفعّل.',
+  'Impossible de contacter le serveur. Vérifiez que l’API est démarrée.': 'تعذّر الاتصال بالخادم. تأكد من تشغيل واجهة API.',
+  'Le serveur ne peut pas traiter la demande pour le moment.': 'يتعذّر على الخادم معالجة الطلب حاليًا.',
+  'Un compte existe déjà avec cette adresse e-mail.': 'يوجد حساب بهذا البريد الإلكتروني بالفعل.',
+  'Vérifiez les informations saisies puis réessayez.': 'تحقق من المعلومات وأعد المحاولة.',
+  'Demande d’inscription envoyée': 'تم إرسال طلب التسجيل',
+  'Votre demande a été enregistrée. Un administrateur doit activer votre compte avant que vous puissiez vous connecter.': 'تم تسجيل طلبك. يجب على المسؤول تفعيل حسابك قبل تسجيل الدخول.',
+  'Retour à la connexion': 'العودة إلى تسجيل الدخول',
+  'Vérification de la session…': 'جارٍ التحقق من الجلسة…',
+  'Connexion…': 'جارٍ تسجيل الدخول…',
+  'Inscription…': 'جارٍ إنشاء الحساب…',
 };
 
 export const translations = { fr, en, ar };

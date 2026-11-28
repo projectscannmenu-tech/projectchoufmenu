@@ -1,6 +1,6 @@
 # MenuDigital Backend
 
-Node.js/Express REST API foundation for the QR menu platform. This is a progressive template, not a feature-complete production application: authentication and establishment ownership workflows are implemented; other sprint endpoints are routed, validated where the contract is known, and return an explicit `501 Not Implemented` until their business rules are added.
+Node.js/Express REST API foundation for the QR menu platform. This is a progressive template, not a feature-complete production application: authentication, initial admin provisioning, manager approval and establishment ownership workflows are implemented; other sprint endpoints are routed, validated where the contract is known, and return an explicit `501 Not Implemented` until their business rules are added.
 
 ## Architecture
 
@@ -53,6 +53,8 @@ Set the values in `.env` before starting the API. Do not commit `.env` or use re
 | `CLOUDINARY_API_SECRET` | Optional | Cloudinary API secret |
 | `LOG_LEVEL` | No | Pino level |
 
+`ADMIN_EMAIL`, `ADMIN_PASSWORD`, `ADMIN_FULL_NAME` and optional `ADMIN_PHONE` are read only by the one-time admin bootstrap command; they are not required by normal API startup.
+
 `src/config/env.js` validates configuration during application startup. The connection URI and credentials are never included in connection or request logs. The HTTP application can be imported without opening a database connection; `src/server.js` connects to MongoDB before listening.
 
 ## Database and migrations
@@ -83,6 +85,18 @@ npm run migrate:down
 
 Migrations are ordered and recorded in the `changelog` collection. Do not edit an applied migration; create a new forward migration instead. `down` only reverses the most recently applied migration. Review unique-index creation against existing data before applying it.
 
+## Real signup and login
+
+The frontend calls this API using `VITE_API_URL` (default `http://localhost:5000/api/v1`). Copy `FrontEnd/.env.example` to `FrontEnd/.env` if the frontend needs a different API address. Keep both `.env` files local and never commit credentials.
+
+Manager signups are saved with `Pending` status. An administrator must activate a manager before that account can log in. Create the first active admin once:
+
+1. Set a new, private `ADMIN_EMAIL`, `ADMIN_PASSWORD` (at least 12 characters), and `ADMIN_FULL_NAME` in `BackEnd/.env`.
+2. Ensure the MongoDB cluster is reachable and run `npm run bootstrap:admin` from `BackEnd`.
+3. Start the API and frontend. Sign in as the admin, open **Utilisateurs**, and activate pending manager accounts.
+
+The bootstrap command refuses to overwrite an existing account. Admin account listing and manager-status updates are protected by admin bearer authentication.
+
 ## Running and testing
 
 ```powershell
@@ -104,8 +118,9 @@ All routes use `/api/v1`. Unless marked public, the routes require a bearer acce
 | Auth / 1 | `POST /auth/register` | Public | Required name, email and password; creates a pending manager |
 | Auth / 1 | `POST /auth/login` | Public | Email and password; only active accounts can log in |
 | Auth / 1 | `GET /auth/me` | Any active role | Current authenticated account |
-| Users / 1, 4 | `GET /users/managers`, `GET /users/managers/:userId` | Admin | Manager list/detail |
-| Users / 1, 4 | `PATCH /users/:userId/status`, `DELETE /users/:userId` | Admin | Account status / deletion |
+| Users / 1, 4 | `GET /users/managers` | Admin | List manager accounts |
+| Users / 1, 4 | `PATCH /users/:userId/status` | Admin | Activate, suspend, or disable a manager account |
+| Users / 1, 4 | `GET /users/managers/:userId`, `DELETE /users/:userId` | Admin | Not implemented yet |
 | Establishments / 1 | `GET /establishments`, `POST /establishments`, `PATCH /establishments/:establishmentId` | Manager | Establishment data; ownership checked for updates |
 | Waiters / 2 | `GET|POST /establishments/:establishmentId/waiters`, `PATCH|DELETE /establishments/:establishmentId/waiters/:userId` | Manager | Account fields/status; establishment scope checked |
 | Categories / 2 | `GET|POST /establishments/:establishmentId/categories`, `PATCH|DELETE /establishments/:establishmentId/categories/:categoryId` | Manager or Admin | Category name, description and display order |

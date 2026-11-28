@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { ArrowDownToLine, Building2, Check, CreditCard, MoreHorizontal, Users } from 'lucide-react';
 import Badge from '../../components/ui/Badge.jsx';
 import Button from '../../components/ui/Button.jsx';
@@ -9,6 +9,8 @@ import SearchBox from '../../components/ui/SearchBox.jsx';
 import StatCard from '../../components/ui/StatCard.jsx';
 import useMockCollection from '../../hooks/useMockCollection.js';
 import { establishmentsSeed, plansSeed, usersSeed, formatPrice } from '../../data/mockData.js';
+import { apiRequest } from '../../services/apiClient.js';
+import { getAccessToken } from '../auth/authStorage.js';
 
 const pageConfig = {
   users: { title: 'Utilisateurs', description: 'Consultez et administrez les comptes de la plateforme.', key: 'users', seed: usersSeed },
@@ -21,7 +23,104 @@ const statusTone = { Actif: 'green', 'En attente': 'yellow', Suspendu: 'red', In
 export default function AdminPages({ page }) {
   if (page === 'dashboard') return <AdminDashboard />;
   if (page === 'analytics') return <AnalyticsPage />;
+  if (page === 'users') return <ManagerAccountsPage />;
   return <AdminCollection config={pageConfig[page]} />;
+}
+
+function ManagerAccountsPage() {
+  const [managers, setManagers] = useState([]);
+  const [isLoading, setIsLoading] = useState(true);
+  const [updatingId, setUpdatingId] = useState(null);
+  const [error, setError] = useState('');
+
+  useEffect(() => {
+    let active = true;
+    apiRequest('/users/managers', { token: getAccessToken() })
+      .then(({ data }) => {
+        if (!Array.isArray(data)) throw new Error('Invalid manager list response.');
+        if (active) setManagers(data);
+      })
+      .catch(() => {
+        if (active) setError('Impossible de charger les comptes gérant. Vérifiez votre connexion et votre session admin.');
+      })
+      .finally(() => {
+        if (active) setIsLoading(false);
+      });
+
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  async function updateStatus(manager, status) {
+    const userId = manager.id ?? manager._id;
+    if (!userId) {
+      setError('Identifiant de compte manquant.');
+      return;
+    }
+
+    setError('');
+    setUpdatingId(userId);
+    try {
+      const { data } = await apiRequest(`/users/${userId}/status`, {
+        method: 'PATCH',
+        token: getAccessToken(),
+        body: { status },
+      });
+      setManagers((current) => current.map((item) => (
+        (item.id ?? item._id) === userId ? data : item
+      )));
+    } catch {
+      setError('Impossible de modifier le statut du compte. Réessayez.');
+    } finally {
+      setUpdatingId(null);
+    }
+  }
+
+  const columns = [
+    { key: 'name', label: 'Gérant', render: (manager) => <span className="font-semibold">{manager.fullName}</span> },
+    { key: 'email', label: 'E-mail' },
+    {
+      key: 'status',
+      label: 'Statut',
+      render: (manager) => {
+        const status = {
+          Pending: ['En attente', 'yellow'],
+          Active: ['Actif', 'green'],
+          Suspended: ['Suspendu', 'red'],
+          Disabled: ['Désactivé', 'gray'],
+        }[manager.status] || [manager.status, 'gray'];
+        return <Badge tone={status[1]}>{status[0]}</Badge>;
+      },
+    },
+    {
+      key: 'actions',
+      label: '',
+      render: (manager) => manager.status !== 'Active' && (
+        <Button
+          size="sm"
+          disabled={updatingId === (manager.id ?? manager._id)}
+          onClick={() => updateStatus(manager, 'Active')}
+        >
+          {updatingId === (manager.id ?? manager._id) ? 'Activation…' : 'Activer'}
+        </Button>
+      ),
+    },
+  ];
+
+  return (
+    <>
+      <PageHeader
+        eyebrow="Administration"
+        title="Comptes gérant"
+        description="Consultez les demandes d’inscription et activez les comptes après vérification."
+      />
+      {error && <p role="alert" className="mb-4 rounded-xl bg-error/10 px-4 py-3 text-sm text-error">{error}</p>}
+      {isLoading
+        ? <p role="status" className="py-8 text-center text-sm text-on-surface-variant">Chargement des comptes…</p>
+        : <DataTable columns={columns} rows={managers} emptyMessage="Aucun compte gérant pour le moment." />}
+    </>
+  );
 }
 
 function AdminDashboard() {

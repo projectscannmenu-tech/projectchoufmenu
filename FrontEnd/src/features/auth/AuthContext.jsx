@@ -1,35 +1,97 @@
-import { createContext, useContext, useMemo, useState } from 'react';
+import { createContext, useContext, useEffect, useMemo, useState } from 'react';
+import { apiRequest, ApiError } from '../../services/apiClient.js';
+import {
+  clearAccessToken,
+  clearDemoUser,
+  getAccessToken,
+  saveAccessToken,
+} from './authStorage.js';
 
 const AuthContext = createContext(null);
-const STORAGE_KEY = 'choufmenu-demo-user';
-const validRoles = ['manager', 'server', 'admin'];
+const frontendRoles = {
+  Manager: 'manager',
+  Waiter: 'server',
+  Admin: 'admin',
+};
 
-function getStoredUser() {
-  const stored = window.localStorage.getItem(STORAGE_KEY);
-  if (!stored) return null;
-  const parsed = JSON.parse(stored);
-  if (!parsed || !validRoles.includes(parsed.role) || typeof parsed.name !== 'string') {
-    window.localStorage.removeItem(STORAGE_KEY);
-    return null;
+function normalizeUser(user) {
+  if (!user || typeof user.fullName !== 'string' || typeof user.email !== 'string') {
+    throw new ApiError('The API returned an invalid account.');
   }
-  return parsed;
+  const role = frontendRoles[user.role];
+  if (!role) throw new ApiError('This account has an unsupported role.');
+
+  return {
+    id: user.id ?? user._id,
+    name: user.fullName,
+    fullName: user.fullName,
+    email: user.email,
+    role,
+    status: user.status,
+  };
 }
 
 export function AuthProvider({ children }) {
-  const [user, setUser] = useState(getStoredUser);
+  const [user, setUser] = useState(null);
+  const [isLoading, setIsLoading] = useState(Boolean(getAccessToken()));
+  const [sessionError, setSessionError] = useState(null);
+
+  useEffect(() => {
+    clearDemoUser();
+    const token = getAccessToken();
+    if (!token) {
+      setIsLoading(false);
+      return undefined;
+    }
+
+    let active = true;
+    apiRequest('/auth/me', { token })
+      .then(({ data }) => {
+        if (active) setUser(normalizeUser(data));
+      })
+      .catch((error) => {
+        if (!active) return;
+        if (error.status === 401) {
+          clearAccessToken();
+        } else {
+          setSessionError(error);
+        }
+      })
+      .finally(() => {
+        if (active) setIsLoading(false);
+      });
+
+    return () => {
+      active = false;
+    };
+  }, []);
 
   const value = useMemo(() => ({
     user,
-    login(role, name = 'Démo ChoufMenu') {
-      const nextUser = { role, name };
-      window.localStorage.setItem(STORAGE_KEY, JSON.stringify(nextUser));
-      setUser(nextUser);
+    isLoading,
+    sessionError,
+    async login(email, password, rememberMe) {
+      setSessionError(null);
+      const { data } = await apiRequest('/auth/login', {
+        method: 'POST',
+        body: { email, password },
+      });
+      if (typeof data?.accessToken !== 'string' || !data.user) {
+        throw new ApiError('The API returned an incomplete login response.');
+      }
+
+      const authenticatedUser = normalizeUser(data.user);
+      saveAccessToken(data.accessToken, rememberMe);
+      setUser(authenticatedUser);
+      return authenticatedUser;
     },
     logout() {
-      window.localStorage.removeItem(STORAGE_KEY);
+      clearAccessToken();
+      clearDemoUser();
+      setSessionError(null);
       setUser(null);
     },
-  }), [user]);
+  }), [user, isLoading, sessionError]);
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
 }
