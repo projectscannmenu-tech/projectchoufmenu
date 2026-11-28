@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { ChevronDown, Star } from 'lucide-react';
 import Card from '../../../components/ui/Card.jsx';
 import SectionTitle from './SectionTitle.jsx';
+import { useLanguage } from '../../../i18n/LanguageContext.jsx';
 
 const testimonials = [
   {
@@ -30,12 +31,14 @@ const questions = [
 ];
 
 export function TestimonialsSection() {
+  const { t } = useLanguage();
+
   return (
     <section className="bg-surface-container-low py-14 sm:py-20">
       <div className="container-page">
-        <SectionTitle eyebrow="Retours d’expérience" title="Ils régalent leurs convives avec ChoufMenu" />
+        <SectionTitle eyebrow={t('Retours d’expérience')} title={t('Ils régalent leurs convives avec ChoufMenu')} />
         <div className="grid gap-4 md:grid-cols-3">
-          {testimonials.map((item) => <Card key={item.name} className="p-5"><div className="mb-4 flex gap-1 text-amber-500">{Array.from({ length: 5 }, (_, index) => <Star key={index} size={13} fill="currentColor" />)}</div><p className="min-h-28 text-sm leading-6 text-on-surface-variant">« {item.quote} »</p><div className="mt-5 flex items-center gap-3 border-t border-outline-variant/35 pt-4"><img src={item.image} alt="" className="h-10 w-10 rounded-full object-cover" /><span><span className="block text-sm font-bold">{item.name}</span><span className="text-xs text-on-surface-variant">{item.role}</span></span></div></Card>)}
+          {testimonials.map((item) => <Card key={item.name} className="p-5"><div className="mb-4 flex gap-1 text-amber-500">{Array.from({ length: 5 }, (_, index) => <Star key={index} size={13} fill="currentColor" />)}</div><p className="min-h-28 text-sm leading-6 text-on-surface-variant">« {t(item.quote)} »</p><div className="mt-5 flex items-center gap-3 border-t border-outline-variant/35 pt-4"><img src={item.image} alt="" className="h-10 w-10 rounded-full object-cover" /><span><span className="block text-sm font-bold">{item.name}</span><span className="text-xs text-on-surface-variant">{t(item.role)}</span></span></div></Card>)}
         </div>
       </div>
     </section>
@@ -44,12 +47,14 @@ export function TestimonialsSection() {
 
 export function FaqSection({ compact = false }) {
   const [openIndex, setOpenIndex] = useState(null);
+  const { t } = useLanguage();
+
   return (
     <section id="faq" className={`scroll-mt-20 bg-surface-container-low ${compact ? 'py-12 sm:py-16' : 'py-14 sm:py-20'}`}>
       <div className="container-page max-w-4xl">
-        <SectionTitle eyebrow="Foire aux questions" title="Questions fréquentes" description="Tout ce qu’il faut savoir avant de passer au menu numérique." />
+        <SectionTitle eyebrow={t('Foire aux questions')} title={t('Questions fréquentes')} description={t('Tout ce qu’il faut savoir avant de passer au menu numérique.')} />
         <div className="space-y-2.5">
-          {questions.map(([question, answer], index) => <Card key={question} className="overflow-hidden"><button type="button" aria-expanded={openIndex === index} onClick={() => setOpenIndex(openIndex === index ? null : index)} className="flex w-full items-center justify-between gap-4 px-5 py-4 text-left font-headline text-base font-semibold sm:px-6"><span>{question}</span><ChevronDown size={18} className={`shrink-0 text-primary transition-transform duration-200 ${openIndex === index ? 'rotate-180' : ''}`} /></button><div className={`grid transition-[grid-template-rows] duration-300 ${openIndex === index ? 'grid-rows-[1fr]' : 'grid-rows-[0fr]'}`}><div className="overflow-hidden"><p className="px-5 pb-5 text-sm leading-6 text-on-surface-variant sm:px-6">{answer}</p></div></div></Card>)}
+          {questions.map(([question, answer], index) => <Card key={question} className="overflow-hidden"><button type="button" aria-expanded={openIndex === index} onClick={() => setOpenIndex(openIndex === index ? null : index)} className="flex w-full items-center justify-between gap-4 px-5 py-4 text-start font-headline text-base font-semibold sm:px-6"><span>{t(question)}</span><ChevronDown size={18} className={`shrink-0 text-primary transition-transform duration-200 ${openIndex === index ? 'rotate-180' : ''}`} /></button><div className={`grid transition-[grid-template-rows] duration-300 ${openIndex === index ? 'grid-rows-[1fr]' : 'grid-rows-[0fr]'}`}><div className="overflow-hidden"><p className="px-5 pb-5 text-sm leading-6 text-on-surface-variant sm:px-6">{t(answer)}</p></div></div></Card>)}
         </div>
       </div>
     </section>
