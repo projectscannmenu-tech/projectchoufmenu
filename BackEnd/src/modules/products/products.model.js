@@ -30,6 +30,7 @@ const productSchema = new mongoose.Schema({
 productSchema.index({ establishmentId: 1, categoryId: 1 });
 productSchema.index({ establishmentId: 1, isAvailable: 1 });
 productSchema.index({ establishmentId: 1, categoryId: 1, isAvailable: 1 });
+productSchema.index({ establishmentId: 1, name: 1 });
 
 export const Product = mongoose.models.Product ?? mongoose.model('Product', productSchema);
 

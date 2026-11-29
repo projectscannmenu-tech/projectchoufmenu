@@ -4,12 +4,46 @@ import { AppError } from '../../shared/errors/app-error.js';
 import { establishmentsRepository } from './establishments.repository.js';
 import { usersRepository } from '../users/users.repository.js';
 import { slugify } from '../../shared/utils/slugify.js';
+import { cloudinary } from '../../config/cloudinary.js';
+import { env } from '../../config/env.js';
 
 function isDuplicateSlugError(error) {
   return error?.code === 11000 && error?.keyPattern?.slug;
 }
 
 export const establishmentsService = {
+  async uploadImage(file) {
+    if (!env.CLOUDINARY_CONFIGURED) {
+      throw new AppError('Image uploads are not configured. Please contact the administrator.', {
+        statusCode: 501,
+        code: 'IMAGE_UPLOAD_NOT_CONFIGURED',
+      });
+    }
+    if (!file) {
+      throw new AppError('Choose an image to upload.', {
+        statusCode: 400,
+        code: 'IMAGE_REQUIRED',
+      });
+    }
+
+    return new Promise((resolve, reject) => {
+      const uploadStream = cloudinary.uploader.upload_stream({
+        folder: 'choufmenu/establishments',
+        resource_type: 'image',
+      }, (error, result) => {
+        if (error || !result?.secure_url) {
+          reject(new AppError('The image could not be uploaded. Please try again.', {
+            statusCode: 501,
+            code: 'IMAGE_UPLOAD_FAILED',
+          }));
+          return;
+        }
+        resolve({ url: result.secure_url });
+      });
+      uploadStream.end(file.buffer);
+    });
+  },
+
   async listForUser(user) {
     return establishmentsRepository.findByManager(user.id);
   },

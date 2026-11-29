@@ -1,5 +1,7 @@
 import { useState } from 'react';
-import { Bell, ChevronDown, Menu, Search, X } from 'lucide-react';
+import { Bell, ChevronDown, Menu, X } from 'lucide-react';
+import GlobalSearch from '../components/ui/GlobalSearch.jsx';
+import { useManagerEstablishments } from '../features/manager/ManagerEstablishmentContext.jsx';
 import { Outlet, useLocation, useNavigate } from 'react-router-dom';
 import { useAuth } from '../features/auth/AuthContext.jsx';
 import WorkspaceSidebar from '../components/navigation/WorkspaceSidebar.jsx';
@@ -19,7 +21,10 @@ const pageNames = {
   abonnements: 'Abonnements',
   statistiques: 'Statistiques',
 };
-
+function ActiveEstablishmentName() {
+  const { activeEstablishment } = useManagerEstablishments();
+  return activeEstablishment ? ` · ${activeEstablishment.name}` : '';
+}
 export default function WorkspaceLayout({ role }) {
   const [mobileOpen, setMobileOpen] = useState(false);
   const location = useLocation();
@@ -45,13 +50,13 @@ export default function WorkspaceLayout({ role }) {
             <div className="flex min-w-0 items-center gap-3">
               <button onClick={() => setMobileOpen((open) => !open)} className="rounded-xl p-2 text-on-surface-variant hover:bg-surface-container lg:hidden" aria-label="Ouvrir le menu">{mobileOpen ? <X size={21} /> : <Menu size={21} />}</button>
               <div className="hidden min-w-0 sm:block">
-                <p className="text-xs text-on-surface-variant">{roleLabels[role]}{role === 'manager' && ` · ${restaurant.name}`}</p>
-                <h1 className="truncate font-headline text-lg font-semibold">{title}</h1>
+<p className="text-xs text-on-surface-variant">{roleLabels[role]}{role === 'manager' && <ActiveEstablishmentName />}</p>                <h1 className="truncate font-headline text-lg font-semibold">{title}</h1>
               </div>
-              <label className="hidden w-64 items-center gap-2 rounded-xl bg-surface-container-low px-3 py-2 text-on-surface-variant md:flex">
-                <Search size={16} /><input placeholder="Rechercher…" className="w-full bg-transparent text-sm outline-none placeholder:text-on-surface-variant/60" />
-                <kbd className="rounded bg-white px-1.5 py-0.5 text-[10px]">⌘ K</kbd>
-              </label>
+              {role === 'manager' && (
+  <div className="hidden w-72 md:block">
+    <GlobalSearch />
+  </div>
+)}
             </div>
             <div className="flex items-center gap-2 sm:gap-4">
               <button aria-label="Notifications" className="relative rounded-xl p-2.5 text-on-surface-variant hover:bg-surface-container"><Bell size={19} /><span className="absolute right-2 top-2 h-2 w-2 rounded-full bg-primary ring-2 ring-surface" /></button>
