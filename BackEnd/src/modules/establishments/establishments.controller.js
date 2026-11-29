@@ -2,6 +2,11 @@ import { establishmentsService } from './establishments.service.js';
 import { asyncHandler } from '../../shared/utils/async-handler.js';
 import { sendSuccess } from '../../shared/utils/api-response.js';
 
+export const listAdminEstablishments = asyncHandler(async (req, res) => {
+  const data = await establishmentsService.listForAdmin(req.validated.query);
+  return sendSuccess(res, { data });
+});
+
 export const listEstablishments = asyncHandler(async (req, res) => {
   const data = await establishmentsService.listForUser(req.user);
   return sendSuccess(res, { data });

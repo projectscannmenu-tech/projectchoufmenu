@@ -51,6 +51,10 @@ export const authService = {
       });
     }
 
+    const establishmentId = user.establishmentId?._id
+      ?? user.establishmentId?.id
+      ?? user.establishmentId;
+
     return {
       accessToken: signAccessToken(user),
       user: {
@@ -59,6 +63,7 @@ export const authService = {
         email: user.email,
         role: user.role,
         status: user.status,
+        establishmentId: establishmentId ? String(establishmentId) : null,
       },
     };
   },

@@ -1,1 +1,11 @@
-// Implement the dashboard metrics defined by the administrator backlog in Sprint 4.
+import { dashboardRepository } from './dashboard.repository.js';
+
+export const dashboardService = {
+  getOverview() {
+    return dashboardRepository.getOverview();
+  },
+
+  getStatistics(filters) {
+    return dashboardRepository.getStatistics(filters);
+  },
+};

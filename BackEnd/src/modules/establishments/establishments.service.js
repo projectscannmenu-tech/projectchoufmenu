@@ -10,6 +10,10 @@ function isDuplicateSlugError(error) {
 }
 
 export const establishmentsService = {
+  async listForAdmin(filters) {
+    return establishmentsRepository.findForAdmin(filters);
+  },
+
   async listForUser(user) {
     return establishmentsRepository.findByManager(user.id);
   },

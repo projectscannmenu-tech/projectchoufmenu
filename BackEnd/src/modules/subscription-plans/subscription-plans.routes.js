@@ -6,6 +6,7 @@ import { UserRole } from '../../shared/constants/roles.js';
 import {
   createPlan,
   deletePlan,
+  listAvailablePlans,
   listPlans,
   updatePlan,
 } from './subscription-plans.controller.js';
@@ -16,6 +17,12 @@ import {
 } from './subscription-plans.validator.js';
 
 export const subscriptionPlanRoutes = Router();
+subscriptionPlanRoutes.get(
+  '/available',
+  authenticate,
+  authorize(UserRole.MANAGER),
+  listAvailablePlans,
+);
 subscriptionPlanRoutes.use(authenticate, authorize(UserRole.ADMIN));
 subscriptionPlanRoutes.get('/', listPlans);
 subscriptionPlanRoutes.post('/', validate(createPlanSchema), createPlan);

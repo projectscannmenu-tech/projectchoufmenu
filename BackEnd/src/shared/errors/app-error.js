@@ -5,17 +5,8 @@ export class AppError extends Error {
     this.statusCode = statusCode;
     this.code = code;
     this.details = details;
-    this.isOperational = statusCode < 500 || statusCode === 501;
+    this.isOperational = statusCode < 500;
     Error.captureStackTrace?.(this, this.constructor);
-  }
-}
-
-export class NotImplementedError extends AppError {
-  constructor(feature) {
-    super(`${feature} is not implemented yet.`, {
-      statusCode: 501,
-      code: 'NOT_IMPLEMENTED',
-    });
   }
 }
 

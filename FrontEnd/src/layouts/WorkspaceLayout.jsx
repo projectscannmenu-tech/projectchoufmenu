@@ -16,6 +16,7 @@ const pageNames = {
   equipe: 'Mon équipe',
   utilisateurs: 'Utilisateurs',
   etablissements: 'Établissements',
+  offres: 'Offres',
   abonnements: 'Abonnements',
   statistiques: 'Statistiques',
 };

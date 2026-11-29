@@ -1,7 +1,34 @@
-import { notImplemented } from '../../shared/utils/not-implemented.js';
+import { asyncHandler } from '../../shared/utils/async-handler.js';
+import { sendSuccess } from '../../shared/utils/api-response.js';
+import { categoriesService } from './categories.service.js';
 
-export const listCategories = notImplemented('Category management');
-export const createCategory = notImplemented('Category management');
-export const updateCategory = notImplemented('Category management');
-export const deleteCategory = notImplemented('Category management');
+export const listCategories = asyncHandler(async (req, res) => (
+  sendSuccess(res, { data: await categoriesService.list(req.params.establishmentId) })
+));
+
+export const createCategory = asyncHandler(async (req, res) => (
+  sendSuccess(res, {
+    statusCode: 201,
+    message: 'Category created',
+    data: await categoriesService.create(req.params.establishmentId, req.body),
+  })
+));
+
+export const updateCategory = asyncHandler(async (req, res) => (
+  sendSuccess(res, {
+    message: 'Category updated',
+    data: await categoriesService.update(
+      req.params.establishmentId,
+      req.params.categoryId,
+      req.body,
+    ),
+  })
+));
+
+export const deleteCategory = asyncHandler(async (req, res) => (
+  sendSuccess(res, {
+    message: 'Category deleted',
+    data: await categoriesService.delete(req.params.establishmentId, req.params.categoryId),
+  })
+));
 

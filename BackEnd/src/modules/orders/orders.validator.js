@@ -8,7 +8,17 @@ export const createOrderSchema = z.object({
     items: z.array(z.object({
       productId: objectId,
       quantity: z.number().int().positive(),
-    }).strict()).min(1),
+    }).strict()).min(1).refine(
+      (items) => new Set(items.map((item) => item.productId)).size === items.length,
+      'Each product may only appear once',
+    ),
+  }).strict(),
+});
+export const listOrdersQuerySchema = z.object({
+  params: z.object({ establishmentId: objectId }),
+  query: z.object({
+    status: z.enum(Object.values(OrderStatus)).optional(),
+    tableId: objectId.optional(),
   }).strict(),
 });
 export const orderIdSchema = z.object({
