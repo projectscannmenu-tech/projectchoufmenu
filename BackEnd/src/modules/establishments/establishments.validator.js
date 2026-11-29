@@ -5,6 +5,14 @@ const locationSchema = z.object({
   longitude: z.number().min(-180).max(180),
 }).strict();
 
+export const adminEstablishmentsQuerySchema = z.object({
+  query: z.object({
+    search: z.string().trim().min(1).max(120).optional(),
+    type: z.string().trim().min(1).max(80).optional(),
+    managerId: z.string().regex(/^[a-f\d]{24}$/i).optional(),
+  }).strict(),
+});
+
 export const createEstablishmentSchema = z.object({
   body: z.object({
     name: z.string().trim().min(1).max(160),

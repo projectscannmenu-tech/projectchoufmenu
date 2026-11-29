@@ -21,3 +21,20 @@ export const SubscriptionPlanStatus = Object.freeze({
   INACTIVE: 'Inactive',
 });
 
+export const PaymentStatus = Object.freeze({
+  PENDING: 'Pending',
+  CONFIRMED: 'Confirmed',
+  REJECTED: 'Rejected',
+});
+
+export const PaymentMethodStatus = Object.freeze({
+  ACTIVE: 'Active',
+  INACTIVE: 'Inactive',
+});
+
+export const PaymentMethodType = Object.freeze({
+  BANK_TRANSFER: 'BankTransfer',
+  D17: 'D17',
+  OTHER: 'Other',
+});
+

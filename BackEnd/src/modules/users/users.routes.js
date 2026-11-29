@@ -2,6 +2,7 @@ import { Router } from 'express';
 import { authenticate } from '../../middlewares/authenticate.js';
 import { authorize, authorizeEstablishmentAccess } from '../../middlewares/authorize.js';
 import { validate } from '../../middlewares/validate.js';
+import { requireActiveSubscription } from '../../middlewares/require-active-subscription.js';
 import { UserRole } from '../../shared/constants/roles.js';
 import {
   createWaiter,
@@ -15,6 +16,7 @@ import {
 } from './users.controller.js';
 import {
   createWaiterSchema,
+  listManagersQuerySchema,
   managerIdSchema,
   updateUserStatusSchema,
   updateWaiterSchema,
@@ -30,7 +32,7 @@ import {
 
 export const userRoutes = Router();
 userRoutes.use(authenticate, authorize(UserRole.ADMIN));
-userRoutes.get('/managers', listManagers);
+userRoutes.get('/managers', validate(listManagersQuerySchema), listManagers);
 userRoutes.get('/managers/:userId', validate(managerIdSchema), getManagerDetails);
 userRoutes.patch('/:userId/status', validate(updateUserStatusSchema), updateUserStatus);
 userRoutes.delete('/:userId', validate(managerIdSchema), deleteUser);

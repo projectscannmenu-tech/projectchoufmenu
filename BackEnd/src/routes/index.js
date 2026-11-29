@@ -8,6 +8,8 @@ import { orderRoutes, publicOrderRoutes } from '../modules/orders/orders.routes.
 import { subscriptionPlanRoutes } from '../modules/subscription-plans/subscription-plans.routes.js';
 import { subscriptionRoutes } from '../modules/subscriptions/subscriptions.routes.js';
 import { dashboardRoutes } from '../modules/dashboard/dashboard.routes.js';
+import { paymentMethodRoutes } from '../modules/payment-methods/payment-methods.routes.js';
+import { paymentRoutes } from '../modules/payments/payments.routes.js';
 import { publicMenuRoutes } from '../modules/public-menu/public-menu.routes.js';
 import { sendSuccess } from '../shared/utils/api-response.js';
 import { searchRoutes } from '../modules/search/search.routes.js';
@@ -34,5 +36,7 @@ apiRoutes.use('/public/establishments', publicMenuRoutes);
 apiRoutes.use('/public/orders', publicOrderRoutes);
 apiRoutes.use('/subscription-plans', subscriptionPlanRoutes);
 apiRoutes.use('/subscriptions', subscriptionRoutes);
+apiRoutes.use('/payment-methods', paymentMethodRoutes);
+apiRoutes.use('/payments', paymentRoutes);
 apiRoutes.use('/admin/dashboard', dashboardRoutes);
 

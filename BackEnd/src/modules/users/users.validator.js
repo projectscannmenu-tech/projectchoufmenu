@@ -7,6 +7,13 @@ export const managerIdSchema = z.object({
   params: z.object({ userId }),
 });
 
+export const listManagersQuerySchema = z.object({
+  query: z.object({
+    search: z.string().trim().min(1).max(120).optional(),
+    status: z.enum(Object.values(UserStatus)).optional(),
+  }).strict(),
+});
+
 export const updateUserStatusSchema = z.object({
   params: z.object({ userId }),
   body: z.object({

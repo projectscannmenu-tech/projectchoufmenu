@@ -54,61 +54,11 @@ function CollectionPage({ config }) {
     setForm(item ? { ...item } : { name: '', description: '', category: 'Plats', price: '', email: '', role: 'Serveur' });
     setOpen(true);
   }
-
-  function save(event) {
-    event.preventDefault();
-    const next = { ...form, id: editItem?.id || `${config.key}-${Date.now()}` };
-    if (config.key === 'products') next.price = Number(form.price);
-    setItems((current) => editItem ? current.map((item) => item.id === editItem.id ? next : item) : [...current, next]);
-    setOpen(false);
-  }
-
-  function remove(id) {
-    setItems((current) => current.filter((item) => item.id !== id));
-  }
-
-  const columns = config.key === 'categories'
-    ? [
-      { key: 'name', label: 'Catégorie', render: (row) => <span className="font-semibold">{row.name}</span> },
-      { key: 'description', label: 'Description' },
-      { key: 'order', label: 'Ordre', render: (row) => `#${row.order}` },
-      { key: 'actions', label: '', render: (row) => <RowActions onEdit={() => openForm(row)} onDelete={() => remove(row.id)} /> },
-    ]
-    : config.key === 'products'
-      ? [
-        { key: 'name', label: 'Produit', render: (row) => <div className="flex items-center gap-3"><img src={row.image} alt="" className="h-10 w-10 rounded-lg object-cover" /><span><span className="block font-semibold">{row.name}</span><span className="text-xs text-on-surface-variant">{row.category}</span></span></div> },
-        { key: 'price', label: 'Prix', render: (row) => <span className="font-semibold">{formatPrice(row.price)}</span> },
-        { key: 'available', label: 'Disponibilité', render: (row) => <button onClick={() => setItems((current) => current.map((item) => item.id === row.id ? { ...item, available: !item.available } : item))}><Badge tone={row.available ? 'green' : 'gray'}>{row.available ? 'Disponible' : 'Indisponible'}</Badge></button> },
-        { key: 'actions', label: '', render: (row) => <RowActions onEdit={() => openForm(row)} onDelete={() => remove(row.id)} /> },
-      ]
-      : [
-        { key: 'name', label: 'Membre', render: (row) => <span className="font-semibold">{row.name}</span> },
-        { key: 'email', label: 'E-mail' },
-        { key: 'role', label: 'Rôle', render: (row) => <Badge tone="blue">{row.role}</Badge> },
-        { key: 'status', label: 'Statut', render: (row) => <Badge tone="green">{row.status}</Badge> },
-        { key: 'actions', label: '', render: (row) => <RowActions onEdit={() => openForm(row)} onDelete={() => remove(row.id)} /> },
-      ];
-
-  return (
-    <>
-      <PageHeader eyebrow="Votre carte" title={config.title} description={config.description} action={<Button onClick={() => openForm()}><Plus size={17} />{config.button}</Button>} />
-      <div className="mb-4 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between"><p className="text-sm text-on-surface-variant">{filtered.length} élément{filtered.length === 1 ? '' : 's'}</p><div className="w-full sm:max-w-xs"><SearchBox value={search} onChange={setSearch} placeholder={`Rechercher ${config.title.toLowerCase()}…`} /></div></div>
-      <DataTable columns={columns} rows={filtered} emptyMessage={`Aucun ${config.title.toLowerCase()} trouvé`} />
-      <Modal open={open} onClose={() => setOpen(false)} title={`${editItem ? 'Modifier' : 'Ajouter'} ${config.key === 'categories' ? 'une catégorie' : config.key === 'products' ? 'un produit' : 'un membre'}`}>
-        <form onSubmit={save} className="space-y-4">
-          <Field label={config.key === 'team' ? 'Nom complet' : 'Nom'} value={form.name || ''} onChange={(event) => setForm({ ...form, name: event.target.value })} required />
-          {config.key === 'categories' && <Field label="Description" value={form.description || ''} onChange={(event) => setForm({ ...form, description: event.target.value })} />}
-          {config.key === 'products' && <><label className="grid gap-2 text-sm font-semibold">Catégorie<select value={form.category || 'Plats'} onChange={(event) => setForm({ ...form, category: event.target.value })} className="rounded-xl border border-outline-variant bg-white px-4 py-3 font-normal">{categoriesSeed.map((category) => <option key={category.id}>{category.name}</option>)}</select></label><Field label="Prix (DT)" type="number" min="0" step="0.1" value={form.price ?? ''} onChange={(event) => setForm({ ...form, price: event.target.value })} required /></>}
-          {config.key === 'team' && <><Field label="E-mail" type="email" value={form.email || ''} onChange={(event) => setForm({ ...form, email: event.target.value })} required /><label className="grid gap-2 text-sm font-semibold">Rôle<select value={form.role || 'Serveur'} onChange={(event) => setForm({ ...form, role: event.target.value })} className="rounded-xl border border-outline-variant bg-white px-4 py-3 font-normal"><option>Serveur</option><option>Responsable de salle</option></select></label></>}
-          <Button type="submit" className="w-full"><Check size={16} />{editItem ? 'Enregistrer les changements' : 'Ajouter'}</Button>
-        </form>
-      </Modal>
-    </>
-  );
-}
-
-function RowActions({ onEdit, onDelete }) {
-  return <div className="flex justify-end gap-1"><button onClick={onEdit} aria-label="Modifier" className="rounded-lg p-2 text-on-surface-variant hover:bg-surface-container hover:text-primary"><Edit3 size={15} /></button><button onClick={onDelete} aria-label="Supprimer" className="rounded-lg p-2 text-on-surface-variant hover:bg-red-50 hover:text-error"><Trash2 size={15} /></button></div>;
+  if (type === 'tables') return <ManagerTablesPage />;
+  if (type === 'qr') return <ManagerQrCodesPage />;
+  if (type === 'orders') return <ManagerOrdersPage />;
+  if (type === 'team') return <ManagerTeamPage />;
+  return null;
 }
 
 

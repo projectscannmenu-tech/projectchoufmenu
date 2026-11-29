@@ -68,6 +68,25 @@ describe('auth service', () => {
     expect(result.user).not.toHaveProperty('passwordHash');
   });
 
+  test('returns the waiter establishment identifier for the server workspace', async () => {
+    usersRepository.findByEmail.mockResolvedValue({
+      id: 'waiter-id',
+      fullName: 'Test Waiter',
+      email: 'waiter@example.com',
+      role: UserRole.WAITER,
+      status: UserStatus.ACTIVE,
+      establishmentId: 'establishment-id',
+      passwordHash: await hashPassword('secure-password-123'),
+    });
+
+    const result = await authService.login({
+      email: 'waiter@example.com',
+      password: 'secure-password-123',
+    });
+
+    expect(result.user.establishmentId).toBe('establishment-id');
+  });
+
   test('rejects login for a pending account', async () => {
     usersRepository.findByEmail.mockResolvedValue({
       id: 'manager-id',

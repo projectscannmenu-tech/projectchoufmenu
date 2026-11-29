@@ -14,6 +14,7 @@ import RegisterPage from './features/auth/RegisterPage.jsx';
 import AcceptInvitationPage from './features/auth/AcceptInvitationPage.jsx';
 import CustomerMenuPage from './features/customer-menu/CustomerMenuPage.jsx';
 import ManagerDashboard from './features/manager/ManagerDashboard.jsx';
+import ManagerSubscriptionPage from './features/manager/ManagerSubscriptionPage.jsx';
 import ManagerResources from './features/manager/ManagerResources.jsx';
 import ServerPages from './features/server/ServerPages.jsx';
 import AdminPages from './features/admin/AdminPages.jsx';
@@ -48,6 +49,7 @@ function App() {
           <Route path="qr-codes" element={<ManagerResources type="qr" />} />
           <Route path="commandes" element={<ManagerResources type="orders" />} />
           <Route path="equipe" element={<ManagerResources type="team" />} />
+          <Route path="abonnement" element={<ManagerSubscriptionPage />} />
         </Route>
       </Route>
       <Route element={<RoleRoute role="server" />}>
@@ -64,6 +66,7 @@ function App() {
           <Route path="dashboard" element={<AdminPages page="dashboard" />} />
           <Route path="utilisateurs" element={<AdminPages key="users" page="users" />} />
           <Route path="etablissements" element={<AdminPages key="establishments" page="establishments" />} />
+          <Route path="offres" element={<AdminPages key="offers" page="offers" />} />
           <Route path="abonnements" element={<AdminPages key="subscriptions" page="subscriptions" />} />
           <Route path="statistiques" element={<AdminPages key="analytics" page="analytics" />} />
         </Route>

@@ -11,6 +11,7 @@
     "start": "node src/server.js",
     "dev": "node --watch src/server.js",
     "bootstrap:admin": "node scripts/bootstrap-admin.js",
+    "seed:admin-demo": "node scripts/seed-admin-demo.js --confirm-demo",
     "test": "node --experimental-vm-modules node_modules/jest/bin/jest.js --runInBand",
     "test:watch": "node --experimental-vm-modules node_modules/jest/bin/jest.js --watch",
     "migrate:create": "migrate-mongo create",

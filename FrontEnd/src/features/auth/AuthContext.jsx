@@ -28,6 +28,9 @@ function normalizeUser(user) {
     email: user.email,
     role,
     status: user.status,
+    establishmentId: typeof user.establishmentId === 'string'
+      ? user.establishmentId
+      : user.establishmentId?.id ?? user.establishmentId?._id ?? '',
   };
 }
 

@@ -49,13 +49,13 @@ describe('API application', () => {
     expect(response.body.message).toMatch(/Route not found/);
   });
 
-  test('marks documented but unimplemented routes explicitly', async () => {
+  test('validates public menu identifiers before querying MongoDB', async () => {
     const response = await request(app)
-      .get('/api/v1/public/establishments/sample-cafe/tables/64b000000000000000000002/menu');
+      .get('/api/v1/public/establishments/sample-cafe/tables/not-an-id/menu');
 
-    expect(response.status).toBe(501);
+    expect(response.status).toBe(400);
     expect(response.body.success).toBe(false);
-    expect(response.body.message).toMatch(/not implemented yet/);
+    expect(response.body.message).toBe('Validation error');
   });
 });
 
