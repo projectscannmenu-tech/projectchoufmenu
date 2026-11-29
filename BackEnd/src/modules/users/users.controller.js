@@ -1,52 +1,52 @@
 import { asyncHandler } from '../../shared/utils/async-handler.js';
 import { sendSuccess } from '../../shared/utils/api-response.js';
 import { usersService } from './users.service.js';
+import { waitersService } from './waiters.service.js';
 
-export const listManagers = asyncHandler(async (req, res) => {
-  const data = await usersService.listManagers(req.validated.query);
-  return sendSuccess(res, { data });
-});
-export const getManagerDetails = asyncHandler(async (req, res) => {
-  const data = await usersService.getManagerDetails(req.params.userId);
+// --- Admin : gestion des gérants (existant) ---
+export const listManagers = asyncHandler(async (_req, res) => {
+  const data = await usersService.listManagers();
   return sendSuccess(res, { data });
 });
 export const updateUserStatus = asyncHandler(async (req, res) => {
   const data = await usersService.updateManagerStatus(req.params.userId, req.body.status);
   return sendSuccess(res, { message: 'Manager account status updated', data });
 });
-export const deleteUser = asyncHandler(async (req, res) => {
-  const data = await usersService.disableManager(req.params.userId);
-  return sendSuccess(res, { message: 'Manager account disabled', data });
+export const deleteUser = notImplemented('User deletion');
+
+// --- Gérant : gestion des serveurs ---
+export const listWaiters = asyncHandler(async (req, res) => {
+  const data = await waitersService.list(req.params.establishmentId);
+  return sendSuccess(res, { data });
 });
-export const listWaiters = asyncHandler(async (req, res) => (
-  sendSuccess(res, {
-    data: await usersService.listWaiters(req.params.establishmentId),
-  })
-));
 
-export const createWaiter = asyncHandler(async (req, res) => (
-  sendSuccess(res, {
-    statusCode: 201,
-    message: 'Waiter account created',
-    data: await usersService.createWaiter(req.params.establishmentId, req.body),
-  })
-));
+export const createWaiter = asyncHandler(async (req, res) => {
+  const data = await waitersService.invite(req.user, req.params.establishmentId, req.body);
+  return sendSuccess(res, { message: 'Invitation sent', data, statusCode: 201 });
+});
 
-export const updateWaiter = asyncHandler(async (req, res) => (
-  sendSuccess(res, {
-    message: 'Waiter account updated',
-    data: await usersService.updateWaiter(
-      req.params.establishmentId,
-      req.params.userId,
-      req.body,
-    ),
-  })
-));
+export const updateWaiter = asyncHandler(async (req, res) => {
+  const data = await waitersService.update(req.params.establishmentId, req.params.userId, req.body);
+  return sendSuccess(res, { message: 'Waiter updated', data });
+});
 
-export const deleteWaiter = asyncHandler(async (req, res) => (
-  sendSuccess(res, {
-    message: 'Waiter account disabled',
-    data: await usersService.disableWaiter(req.params.establishmentId, req.params.userId),
-  })
-));
+export const deleteWaiter = asyncHandler(async (req, res) => {
+  await waitersService.remove(req.params.establishmentId, req.params.userId);
+  return sendSuccess(res, { message: 'Waiter deleted' });
+});
 
+export const revokeInvitation = asyncHandler(async (req, res) => {
+  await waitersService.revokeInvitation(req.params.establishmentId, req.params.userId);
+  return sendSuccess(res, { message: 'Invitation revoked' });
+});
+
+// --- Public : invitation ---
+export const getInvitation = asyncHandler(async (req, res) => {
+  const data = await waitersService.getInvitation(req.params.token);
+  return sendSuccess(res, { data });
+});
+
+export const acceptInvitation = asyncHandler(async (req, res) => {
+  const data = await waitersService.acceptInvitation(req.params.token, req.body.password);
+  return sendSuccess(res, { message: 'Account created', data, statusCode: 201 });
+});

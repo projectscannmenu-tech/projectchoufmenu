@@ -1,50 +1,91 @@
-import { asyncHandler } from '../../shared/utils/async-handler.js';
-import { sendSuccess } from '../../shared/utils/api-response.js';
+
 import { productsService } from './products.service.js';
 
-export const listProducts = asyncHandler(async (req, res) => (
-  sendSuccess(res, {
-    data: await productsService.list(
+// GET products
+export async function listProducts(req, res, next) {
+  try {
+    const products = await productsService.list(
+      req.params.establishmentId
+    );
+
+    res.status(200).json({
+      success: true,
+      data: products,
+    });
+  } catch (error) {
+    next(error);
+  }
+}
+
+// POST product
+export async function createProduct(req, res, next) {
+  try {
+    const product = await productsService.create(
       req.params.establishmentId,
-      req.validated?.query ?? {},
-    ),
-  })
-));
+      req.body
+    );
 
-export const createProduct = asyncHandler(async (req, res) => (
-  sendSuccess(res, {
-    statusCode: 201,
-    message: 'Product created',
-    data: await productsService.create(req.params.establishmentId, req.body),
-  })
-));
+    res.status(201).json({
+      success: true,
+      message: 'Product created successfully.',
+      data: product,
+    });
+  } catch (error) {
+    next(error);
+  }
+}
 
-export const updateProduct = asyncHandler(async (req, res) => (
-  sendSuccess(res, {
-    message: 'Product updated',
-    data: await productsService.update(
+// PATCH product
+export async function updateProduct(req, res, next) {
+  try {
+    const product = await productsService.update(
       req.params.establishmentId,
       req.params.productId,
-      req.body,
-    ),
-  })
-));
+      req.body
+    );
 
-export const deleteProduct = asyncHandler(async (req, res) => (
-  sendSuccess(res, {
-    message: 'Product deleted',
-    data: await productsService.delete(req.params.establishmentId, req.params.productId),
-  })
-));
+    res.status(200).json({
+      success: true,
+      message: 'Product updated successfully.',
+      data: product,
+    });
+  } catch (error) {
+    next(error);
+  }
+}
 
-export const updateProductAvailability = asyncHandler(async (req, res) => (
-  sendSuccess(res, {
-    message: 'Product availability updated',
-    data: await productsService.setAvailability(
+// PATCH product availability
+export async function updateProductAvailability(req, res, next) {
+  try {
+    const product = await productsService.updateAvailability(
       req.params.establishmentId,
       req.params.productId,
-      req.body.isAvailable,
-    ),
-  })
-));
+      req.body.isAvailable
+    );
 
+    res.status(200).json({
+      success: true,
+      message: 'Product availability updated successfully.',
+      data: product,
+    });
+  } catch (error) {
+    next(error);
+  }
+}
+
+// DELETE product
+export async function deleteProduct(req, res, next) {
+  try {
+    await productsService.delete(
+      req.params.establishmentId,
+      req.params.productId
+    );
+
+    res.status(200).json({
+      success: true,
+      message: 'Product deleted successfully.',
+    });
+  } catch (error) {
+    next(error);
+  }
+}

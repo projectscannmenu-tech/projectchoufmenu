@@ -1,35 +1,59 @@
-import { AppError } from '../../shared/errors/app-error.js';
-import { categoriesRepository } from './categories.repository.js';
 
-function notFound() {
-  return new AppError('Category not found', { statusCode: 404, code: 'CATEGORY_NOT_FOUND' });
-}
+import mongoose from 'mongoose';
+import { Category } from './categories.model.js';
 
 export const categoriesService = {
-  list(establishmentId) {
-    return categoriesRepository.findForEstablishment(establishmentId);
+  async create(establishmentId, input) {
+    const category = await Category.create({
+      establishmentId,
+      name: input.name,
+      description: input.description,
+      displayOrder: input.displayOrder ?? 0,
+    });
+
+    return category;
   },
 
-  create(establishmentId, input) {
-    return categoriesRepository.create(establishmentId, input);
+  async list(establishmentId) {
+    return Category.find({ establishmentId })
+      .sort({ displayOrder: 1, createdAt: 1 })
+      .lean();
   },
 
-  async update(establishmentId, categoryId, changes) {
-    const updated = await categoriesRepository.update(categoryId, establishmentId, changes);
-    if (!updated) throw notFound();
-    return updated;
+  async update(establishmentId, categoryId, input) {
+    const category = await Category.findOneAndUpdate(
+      {
+        _id: categoryId,
+        establishmentId,
+      },
+      { $set: input },
+      {
+        new: true,
+        runValidators: true,
+      },
+    ).lean();
+
+    if (!category) {
+      const error = new Error('Category not found.');
+      error.statusCode = 404;
+      throw error;
+    }
+
+    return category;
   },
 
   async delete(establishmentId, categoryId) {
-    const category = await categoriesRepository.findByIdForEstablishment(categoryId, establishmentId);
-    if (!category) throw notFound();
-    if (await categoriesRepository.hasProducts(categoryId, establishmentId)) {
-      throw new AppError('Move or remove this category’s products before deleting it', {
-        statusCode: 409,
-        code: 'CATEGORY_HAS_PRODUCTS',
-      });
+    const category = await Category.findOneAndDelete({
+      _id: categoryId,
+      establishmentId,
+    });
+
+    if (!category) {
+      const error = new Error('Category not found.');
+      error.statusCode = 404;
+      throw error;
     }
-    await categoriesRepository.delete(categoryId, establishmentId);
-    return { id: categoryId };
+
+    return category;
   },
 };

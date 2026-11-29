@@ -11,6 +11,7 @@ import PricingPage from './features/public/pages/PricingPage.jsx';
 import FaqPage from './features/public/pages/FaqPage.jsx';
 import LoginPage from './features/auth/LoginPage.jsx';
 import RegisterPage from './features/auth/RegisterPage.jsx';
+import AcceptInvitationPage from './features/auth/AcceptInvitationPage.jsx';
 import CustomerMenuPage from './features/customer-menu/CustomerMenuPage.jsx';
 import ManagerDashboard from './features/manager/ManagerDashboard.jsx';
 import ManagerSubscriptionPage from './features/manager/ManagerSubscriptionPage.jsx';
@@ -35,6 +36,7 @@ function App() {
       <Route element={<AuthLayout />}>
         <Route path="connexion" element={<LoginPage />} />
         <Route path="inscription" element={<RegisterPage />} />
+        <Route path="/creer-compte-serveur" element={<AcceptInvitationPage />} />
       </Route>
       <Route element={<RoleRoute role="manager" />}>
         <Route path="gerant" element={<ManagerLayout />}>

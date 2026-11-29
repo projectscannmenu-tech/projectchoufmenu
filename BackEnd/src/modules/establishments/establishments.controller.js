@@ -26,3 +26,8 @@ export const updateEstablishment = asyncHandler(async (req, res) => {
   return sendSuccess(res, { message: 'Establishment updated', data });
 });
 
+export const uploadEstablishmentImage = asyncHandler(async (req, res) => {
+  const data = await establishmentsService.uploadImage(req.file);
+  return sendSuccess(res, { message: 'Image uploaded', data });
+});
+

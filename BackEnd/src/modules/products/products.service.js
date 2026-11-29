@@ -1,47 +1,131 @@
-import { AppError } from '../../shared/errors/app-error.js';
-import { categoriesRepository } from '../categories/categories.repository.js';
-import { productsRepository } from './products.repository.js';
 
-function productNotFound() {
-  return new AppError('Product not found', { statusCode: 404, code: 'PRODUCT_NOT_FOUND' });
+import { Product } from './products.model.js';
+import { Category } from '../categories/categories.model.js';
+
+function createNotFoundError(message) {
+  const error = new Error(message);
+  error.statusCode = 404;
+  return error;
 }
 
-async function ensureCategory(establishmentId, categoryId) {
-  const category = await categoriesRepository.findByIdForEstablishment(categoryId, establishmentId);
+// Vérifier que la catégorie appartient bien à l'établissement
+async function verifyCategoryOwnership(establishmentId, categoryId) {
+  const category = await Category.findOne({
+    _id: categoryId,
+    establishmentId,
+  }).lean();
+
   if (!category) {
-    throw new AppError('Category not found in this establishment', {
-      statusCode: 400,
-      code: 'INVALID_CATEGORY',
-    });
+    throw createNotFoundError(
+      'Category not found in this establishment.'
+    );
   }
+
+  return category;
 }
 
 export const productsService = {
-  list(establishmentId, filters) {
-    return productsRepository.findForEstablishment(establishmentId, filters);
-  },
-
+  // CREATE
   async create(establishmentId, input) {
-    await ensureCategory(establishmentId, input.categoryId);
-    return productsRepository.create(establishmentId, input);
+    await verifyCategoryOwnership(
+      establishmentId,
+      input.categoryId
+    );
+
+    const product = await Product.create({
+      establishmentId,
+      categoryId: input.categoryId,
+      name: input.name,
+      description: input.description,
+      price: input.price,
+      imageUrl: input.imageUrl ?? [],
+      isAvailable: input.isAvailable ?? true,
+    });
+
+    return product;
   },
 
-  async update(establishmentId, productId, changes) {
-    if (changes.categoryId) await ensureCategory(establishmentId, changes.categoryId);
-    const updated = await productsRepository.update(productId, establishmentId, changes);
-    if (!updated) throw productNotFound();
-    return updated;
+  // READ
+  async list(establishmentId) {
+    return Product.find({ establishmentId })
+      .populate('categoryId', 'name')
+      .sort({ createdAt: -1 })
+      .lean();
   },
 
-  async setAvailability(establishmentId, productId, isAvailable) {
-    const updated = await productsRepository.setAvailability(productId, establishmentId, isAvailable);
-    if (!updated) throw productNotFound();
-    return updated;
+  // UPDATE
+  async update(establishmentId, productId, input) {
+    // Si le Manager change la catégorie, vérifier son appartenance
+    if (input.categoryId) {
+      await verifyCategoryOwnership(
+        establishmentId,
+        input.categoryId
+      );
+    }
+
+    const product = await Product.findOneAndUpdate(
+      {
+        _id: productId,
+        establishmentId,
+      },
+      {
+        $set: input,
+      },
+      {
+        new: true,
+        runValidators: true,
+      }
+    )
+      .populate('categoryId', 'name')
+      .lean();
+
+    if (!product) {
+      throw createNotFoundError('Product not found.');
+    }
+
+    return product;
   },
 
+  // UPDATE AVAILABILITY
+  async updateAvailability(
+    establishmentId,
+    productId,
+    isAvailable
+  ) {
+    const product = await Product.findOneAndUpdate(
+      {
+        _id: productId,
+        establishmentId,
+      },
+      {
+        $set: { isAvailable },
+      },
+      {
+        new: true,
+        runValidators: true,
+      }
+    )
+      .populate('categoryId', 'name')
+      .lean();
+
+    if (!product) {
+      throw createNotFoundError('Product not found.');
+    }
+
+    return product;
+  },
+
+  // DELETE
   async delete(establishmentId, productId) {
-    const deleted = await productsRepository.delete(productId, establishmentId);
-    if (!deleted) throw productNotFound();
-    return { id: productId };
+    const product = await Product.findOneAndDelete({
+      _id: productId,
+      establishmentId,
+    });
+
+    if (!product) {
+      throw createNotFoundError('Product not found.');
+    }
+
+    return product;
   },
 };

@@ -1,62 +1,138 @@
-import QRCode from 'qrcode';
-import { env } from '../../config/env.js';
-import { AppError } from '../../shared/errors/app-error.js';
-import { establishmentsRepository } from '../establishments/establishments.repository.js';
-import { tablesRepository } from './tables.repository.js';
 
-function tableNotFound() {
-  return new AppError('Table not found', { statusCode: 404, code: 'TABLE_NOT_FOUND' });
+import QRCode from 'qrcode';
+import { Table } from './tables.model.js';
+import { Establishment } from '../establishments/establishments.model.js';
+
+// À adapter selon le chemin réel de ton modèle Establishment.
+const PUBLIC_MENU_BASE_URL = process.env.PUBLIC_MENU_BASE_URL;
+
+function createError(message, statusCode) {
+  const error = new Error(message);
+  error.statusCode = statusCode;
+  return error;
+}
+
+function handleDuplicateTableNumber(error) {
+  if (error.code === 11000) {
+    throw createError(
+      'This table number already exists in this establishment.',
+      409
+    );
+  }
+  throw error;
 }
 
 export const tablesService = {
-  list(establishmentId) {
-    return tablesRepository.findForEstablishment(establishmentId);
+  // CREATE
+  async create(establishmentId, input) {
+    try {
+      return await Table.create({
+        establishmentId,
+        tableNumber: input.tableNumber,
+      });
+    } catch (error) {
+      handleDuplicateTableNumber(error);
+    }
   },
 
-  create(establishmentId, tableNumber) {
-    return tablesRepository.create(establishmentId, tableNumber);
+  // READ
+  async list(establishmentId) {
+    return Table.find({ establishmentId })
+      .sort({ tableNumber: 1 })
+      .lean();
   },
 
-  async update(establishmentId, tableId, tableNumber) {
-    const updated = await tablesRepository.update(tableId, establishmentId, tableNumber);
-    if (!updated) throw tableNotFound();
-    return updated;
+  // UPDATE
+  async update(establishmentId, tableId, input) {
+    try {
+      const table = await Table.findOneAndUpdate(
+        {
+          _id: tableId,
+          establishmentId,
+        },
+        {
+          $set: {
+            tableNumber: input.tableNumber,
+          },
+        },
+        {
+          new: true,
+          runValidators: true,
+        }
+      ).lean();
+
+      if (!table) {
+        throw createError('Table not found.', 404);
+      }
+
+      return table;
+    } catch (error) {
+      handleDuplicateTableNumber(error);
+    }
   },
 
+  // DELETE
   async delete(establishmentId, tableId) {
-    const table = await tablesRepository.findByIdForEstablishment(tableId, establishmentId);
-    if (!table) throw tableNotFound();
-    if (await tablesRepository.hasOrders(tableId, establishmentId)) {
-      throw new AppError('This table has order history and cannot be deleted', {
-        statusCode: 409,
-        code: 'TABLE_HAS_ORDERS',
-      });
+    const table = await Table.findOneAndDelete({
+      _id: tableId,
+      establishmentId,
+    });
+
+    if (!table) {
+      throw createError('Table not found.', 404);
     }
-    await tablesRepository.delete(tableId, establishmentId);
-    return { id: tableId };
+
+    return table;
   },
 
-  async generateQr(establishmentId, tableId) {
-    const [establishment, table] = await Promise.all([
-      establishmentsRepository.findById(establishmentId),
-      tablesRepository.findByIdForEstablishment(tableId, establishmentId),
-    ]);
-    if (!establishment) {
-      throw new AppError('Establishment not found', {
-        statusCode: 404,
-        code: 'ESTABLISHMENT_NOT_FOUND',
-      });
-    }
-    if (!table) throw tableNotFound();
-    const url = new URL(
-      `/menu/${encodeURIComponent(establishment.slug)}/${table.id}`,
-      env.CLIENT_URL,
-    ).toString();
-    const qrCodeDataUrl = await QRCode.toDataURL(url, {
-      errorCorrectionLevel: 'M',
-      margin: 2,
-      width: 512,
+  // GENERATE QR CODE
+  async generateQrCode(establishmentId, tableId) {
+    const table = await Table.findOne({
+      _id: tableId,
+      establishmentId,
     });
-    return { table, url, qrCodeDataUrl };
+
+    if (!table) {
+      throw createError('Table not found.', 404);
+    }
+
+    const establishment = await Establishment.findById(
+      establishmentId
+    ).select('slug').lean();
+
+    if (!establishment) {
+      throw createError('Establishment not found.', 404);
+    }
+
+    if (!PUBLIC_MENU_BASE_URL) {
+      throw createError(
+        'PUBLIC_MENU_BASE_URL is not configured.',
+        500
+      );
+    }
+
+    // URL publique du menu avec identification de la table
+    const menuUrl =
+      `${PUBLIC_MENU_BASE_URL.replace(/\/+$/, '')}/${establishment.slug}` +
+      `?table=${table._id}`;
+
+    // Générer l'image QR Code en Data URL
+    const qrImageUrl = await QRCode.toDataURL(menuUrl, {
+      errorCorrectionLevel: 'H',
+      width: 400,
+      margin: 2,
+    });
+
+    // Enregistrer les informations du QR Code
+    table.qrCodeUrl = menuUrl;
+    table.qrImageUrl = qrImageUrl;
+
+    await table.save();
+
+    return {
+      table,
+      qrCodeUrl: menuUrl,
+      qrImageUrl,
+    };
   },
 };

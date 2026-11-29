@@ -1,10 +1,6 @@
 import { Router } from 'express';
 import { authRoutes } from '../modules/auth/auth.routes.js';
-import { userRoutes, waiterRoutes } from '../modules/users/users.routes.js';
-import {
-  adminEstablishmentRoutes,
-  establishmentRoutes,
-} from '../modules/establishments/establishments.routes.js';
+import { establishmentRoutes } from '../modules/establishments/establishments.routes.js';
 import { categoryRoutes } from '../modules/categories/categories.routes.js';
 import { productRoutes } from '../modules/products/products.routes.js';
 import { tableRoutes } from '../modules/tables/tables.routes.js';
@@ -16,6 +12,8 @@ import { paymentMethodRoutes } from '../modules/payment-methods/payment-methods.
 import { paymentRoutes } from '../modules/payments/payments.routes.js';
 import { publicMenuRoutes } from '../modules/public-menu/public-menu.routes.js';
 import { sendSuccess } from '../shared/utils/api-response.js';
+import { searchRoutes } from '../modules/search/search.routes.js';
+import { userRoutes, waiterRoutes, invitationRoutes } from '../modules/users/users.routes.js';
 
 export const apiRoutes = Router();
 
@@ -26,11 +24,13 @@ apiRoutes.get('/health', (_req, res) => sendSuccess(res, {
 apiRoutes.use('/auth', authRoutes);
 apiRoutes.use('/users', userRoutes);
 apiRoutes.use('/establishments', establishmentRoutes);
-apiRoutes.use('/admin/establishments', adminEstablishmentRoutes);
+apiRoutes.use('/establishments/:establishmentId/search', searchRoutes);
 apiRoutes.use('/establishments/:establishmentId/waiters', waiterRoutes);
 apiRoutes.use('/establishments/:establishmentId/categories', categoryRoutes);
 apiRoutes.use('/establishments/:establishmentId/products', productRoutes);
 apiRoutes.use('/establishments/:establishmentId/tables', tableRoutes);
+apiRoutes.use('/invitations', invitationRoutes);
+
 apiRoutes.use('/establishments/:establishmentId/orders', orderRoutes);
 apiRoutes.use('/public/establishments', publicMenuRoutes);
 apiRoutes.use('/public/orders', publicOrderRoutes);

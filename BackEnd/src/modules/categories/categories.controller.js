@@ -1,34 +1,67 @@
-import { asyncHandler } from '../../shared/utils/async-handler.js';
-import { sendSuccess } from '../../shared/utils/api-response.js';
 import { categoriesService } from './categories.service.js';
 
-export const listCategories = asyncHandler(async (req, res) => (
-  sendSuccess(res, { data: await categoriesService.list(req.params.establishmentId) })
-));
+export async function listCategories(req, res, next) {
+  try {
+    const categories = await categoriesService.list(
+      req.params.establishmentId
+    );
 
-export const createCategory = asyncHandler(async (req, res) => (
-  sendSuccess(res, {
-    statusCode: 201,
-    message: 'Category created',
-    data: await categoriesService.create(req.params.establishmentId, req.body),
-  })
-));
+    res.status(200).json({
+      success: true,
+      data: categories,
+    });
+  } catch (error) {
+    next(error);
+  }
+}
 
-export const updateCategory = asyncHandler(async (req, res) => (
-  sendSuccess(res, {
-    message: 'Category updated',
-    data: await categoriesService.update(
+export async function createCategory(req, res, next) {
+  try {
+    const category = await categoriesService.create(
+      req.params.establishmentId,
+      req.body
+    );
+
+    res.status(201).json({
+      success: true,
+      message: 'Category created successfully.',
+      data: category,
+    });
+  } catch (error) {
+    next(error);
+  }
+}
+
+export async function updateCategory(req, res, next) {
+  try {
+    const category = await categoriesService.update(
       req.params.establishmentId,
       req.params.categoryId,
-      req.body,
-    ),
-  })
-));
+      req.body
+    );
 
-export const deleteCategory = asyncHandler(async (req, res) => (
-  sendSuccess(res, {
-    message: 'Category deleted',
-    data: await categoriesService.delete(req.params.establishmentId, req.params.categoryId),
-  })
-));
+    res.status(200).json({
+      success: true,
+      message: 'Category updated successfully.',
+      data: category,
+    });
+  } catch (error) {
+    next(error);
+  }
+}
 
+export async function deleteCategory(req, res, next) {
+  try {
+    await categoriesService.delete(
+      req.params.establishmentId,
+      req.params.categoryId
+    );
+
+    res.status(200).json({
+      success: true,
+      message: 'Category deleted successfully.',
+    });
+  } catch (error) {
+    next(error);
+  }
+}

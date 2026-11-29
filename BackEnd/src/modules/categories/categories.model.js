@@ -13,6 +13,7 @@ const categorySchema = new mongoose.Schema({
 }, { timestamps: true });
 
 categorySchema.index({ establishmentId: 1, displayOrder: 1 });
+categorySchema.index({ establishmentId: 1, name: 1 });
 
 export const Category = mongoose.models.Category ?? mongoose.model('Category', categorySchema);
 
