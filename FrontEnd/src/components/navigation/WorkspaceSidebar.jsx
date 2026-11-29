@@ -4,7 +4,7 @@ import {
 } from 'lucide-react';
 import { NavLink, useNavigate } from 'react-router-dom';
 import { useAuth } from '../../features/auth/AuthContext.jsx';
-
+import EstablishmentSwitcher from './EstablishmentSwitcher.jsx';
 const navigation = {
   manager: [
     { label: 'Vue d’ensemble', path: 'dashboard', icon: LayoutDashboard },
@@ -50,8 +50,7 @@ export default function WorkspaceSidebar({ role, mobileOpen, onClose }) {
       </div>
       <div className="px-5 pt-6">
         <p className="mb-3 px-3 text-[10px] font-bold uppercase tracking-[0.18em] text-on-surface-variant/70">{roleTitle[role]}</p>
-        {role === 'manager' && <div className="mb-5 flex items-center gap-3 rounded-2xl bg-surface-container-low p-3"><span className="grid h-10 w-10 place-items-center rounded-xl bg-primary/10 text-primary"><Store size={18} /></span><span className="min-w-0"><span className="block truncate text-sm font-semibold">Café Jasmin</span><span className="block text-xs text-on-surface-variant">Tunis · Pro</span></span></div>}
-      </div>
+{role === 'manager' && <EstablishmentSwitcher />}      </div>
       <nav className="flex-1 space-y-1 px-4">
         {navigation[role].map(({ label, path, icon: Icon, badge }) => (
           <NavLink key={path} to={`${root}/${path}`} onClick={onClose} className={({ isActive }) => `group flex items-center gap-3 rounded-xl px-3.5 py-3 text-sm font-semibold transition-colors ${isActive ? 'bg-primary text-white shadow-sm shadow-primary/20' : 'text-on-surface-variant hover:bg-surface-container-low hover:text-on-surface'}`}>
