@@ -1,5 +1,5 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
-import { CreditCard, RefreshCw, RotateCw } from 'lucide-react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { Check, CreditCard, Minus, RefreshCw, RotateCw, X } from 'lucide-react';
 import Badge from '../../components/ui/Badge.jsx';
 import Button from '../../components/ui/Button.jsx';
 import Card from '../../components/ui/Card.jsx';
@@ -12,11 +12,24 @@ function idOf(value) {
   return value?.id ?? value?._id ?? '';
 }
 
+function amountOf(value) {
+  return typeof value === 'string' ? value : value?.$numberDecimal || '';
+}
+
 function priceText(value) {
-  const amount = typeof value === 'string'
-    ? value
-    : value?.$numberDecimal || '';
+  const amount = amountOf(value);
   return amount ? `${amount.replace('.', ',')} TND` : 'Prix historique indisponible';
+}
+
+function monthlyPriceText(plan) {
+  const amount = Number.parseFloat(amountOf(plan.price));
+  if (!Number.isFinite(amount) || !plan.durationInMonths || plan.durationInMonths <= 1) return '';
+  return `soit ${(amount / plan.durationInMonths).toFixed(3).replace('.', ',')} TND / mois`;
+}
+
+function durationText(months) {
+  if (!months) return '—';
+  return months === 12 ? '12 mois (1 an)' : `${months} mois`;
 }
 
 function formatDate(value) {
@@ -65,6 +78,7 @@ export default function ManagerSubscriptionPage() {
   const [planId, setPlanId] = useState('');
   const [renewalPlanIds, setRenewalPlanIds] = useState({});
   const [paymentForms, setPaymentForms] = useState({});
+  const confirmationRef = useRef(null);
 
   const loadData = useCallback(async () => {
     setIsLoading(true);
@@ -96,8 +110,6 @@ export default function ManagerSubscriptionPage() {
       setSubscriptions(subscriptionResponse.data);
       setPayments(paymentResponse.data);
       setPaymentMethods(methodResponse.data);
-      setPlanId((current) => current || idOf(planResponse.data[0]));
-      setEstablishmentId((current) => current || idOf(establishmentResponse.data[0]));
     } catch (requestError) {
       setError(requestError.message || 'Impossible de charger votre espace abonnement.');
     } finally {
@@ -114,17 +126,54 @@ export default function ManagerSubscriptionPage() {
       .filter((subscription) => ['Active', 'Suspended', 'Pending'].includes(subscription.status))
       .map((subscription) => idOf(subscription.establishmentId)),
   ), [subscriptions]);
-  const availableEstablishments = establishments.filter(
-    (establishment) => !blockedEstablishmentIds.has(idOf(establishment)),
+
+  const availableEstablishments = useMemo(
+    () => establishments.filter((establishment) => !blockedEstablishmentIds.has(idOf(establishment))),
+    [establishments, blockedEstablishmentIds],
   );
+
+  // Garde l'établissement sélectionné valide (et pré-sélectionne le premier disponible).
+  useEffect(() => {
+    if (!availableEstablishments.some((item) => idOf(item) === establishmentId)) {
+      setEstablishmentId(idOf(availableEstablishments[0]));
+    }
+  }, [availableEstablishments, establishmentId]);
+
+  // Si l'offre choisie disparaît (archivée), on ferme la confirmation.
+  useEffect(() => {
+    if (planId && !plans.some((plan) => idOf(plan) === planId)) setPlanId('');
+  }, [plans, planId]);
+
+  // Fait défiler jusqu'au bloc de confirmation quand une offre est choisie.
+  useEffect(() => {
+    if (planId) confirmationRef.current?.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+  }, [planId]);
+
+  const selectedPlan = plans.find((plan) => idOf(plan) === planId);
+
+  const comparisonFeatures = useMemo(() => {
+    const seen = new Set();
+    plans.forEach((plan) => (plan.features ?? []).forEach((feature) => {
+      if (feature?.trim()) seen.add(feature.trim());
+    }));
+    return [...seen];
+  }, [plans]);
+
   const selectedMethod = (subscription) => {
     const form = paymentForms[idOf(subscription)] ?? {};
     return paymentMethods.find((method) => idOf(method) === form.paymentMethodId)
       ?? paymentMethods[0];
   };
 
+  function choosePlan(plan) {
+    setError('');
+    setSuccess('');
+    setPlanId(idOf(plan));
+  }
+
   async function createSubscription(event) {
     event.preventDefault();
+    if (!establishmentId || !planId) return;
     setBusyKey('create');
     setError('');
     setSuccess('');
@@ -134,7 +183,8 @@ export default function ManagerSubscriptionPage() {
         token: getAccessToken(),
         body: { establishmentId, planId },
       });
-      setSuccess('Demande de souscription créée. Elle ne sera active qu’après confirmation du paiement.');
+      setPlanId('');
+      setSuccess('Demande de souscription créée. Elle apparaît dans « Vos abonnements » et ne sera active qu’après confirmation du paiement.');
       await loadData();
     } catch (requestError) {
       setError(requestError.message || 'Impossible de créer la demande de souscription.');
@@ -171,7 +221,8 @@ export default function ManagerSubscriptionPage() {
   async function submitPayment(subscription) {
     const id = idOf(subscription);
     const form = paymentForms[id] ?? {};
-    if (!form.paymentMethodId || !form.transactionReference?.trim()) {
+    const paymentMethodId = form.paymentMethodId || idOf(selectedMethod(subscription));
+    if (!paymentMethodId || !form.transactionReference?.trim()) {
       setError('Choisissez un moyen de paiement et indiquez la référence de transaction.');
       return;
     }
@@ -183,7 +234,7 @@ export default function ManagerSubscriptionPage() {
         method: 'POST',
         token: getAccessToken(),
         body: {
-          paymentMethodId: form.paymentMethodId,
+          paymentMethodId,
           transactionReference: form.transactionReference.trim(),
         },
       });
@@ -208,12 +259,14 @@ export default function ManagerSubscriptionPage() {
     }));
   }
 
+  const canChoose = availableEstablishments.length > 0;
+
   return (
     <>
       <PageHeader
         eyebrow="Espace gérant"
         title="Abonnement et paiements"
-        description="Consultez vos périodes, choisissez une offre et suivez la validation de vos paiements manuels."
+        description="Comparez les offres, choisissez celle de votre établissement et suivez la validation de vos paiements manuels."
         action={(
           <Button variant="outline" onClick={() => setRefreshVersion((value) => value + 1)} disabled={isLoading}>
             <RefreshCw size={15} /> Actualiser
@@ -226,59 +279,133 @@ export default function ManagerSubscriptionPage() {
       {isLoading
         ? <p role="status" className="py-10 text-center text-sm text-on-surface-variant">Chargement de vos abonnements…</p>
         : (
-          <div className="space-y-6">
-            {availableEstablishments.length > 0 && plans.length > 0 && (
-              <Card className="p-5">
-                <h2 className="font-headline text-lg font-semibold">Nouvelle souscription</h2>
-                <p className="mt-1 text-sm text-on-surface-variant">
-                  Le prix est récupéré depuis l’offre enregistrée. L’accès ne sera activé qu’après validation du paiement.
+          <div className="space-y-8">
+            {/* 1. Offres disponibles */}
+            <section aria-labelledby="offres-title">
+              <div className="mb-3">
+                <h2 id="offres-title" className="font-headline text-lg font-semibold">Nos offres</h2>
+                <p className="text-sm text-on-surface-variant">
+                  Le prix est celui de l’offre enregistrée. L’accès n’est activé qu’après validation du paiement.
                 </p>
-                <form onSubmit={createSubscription} className="mt-4 grid gap-3 md:grid-cols-[1fr_1fr_auto]">
-                  <label className="grid gap-1.5 text-sm font-medium">
-                    Établissement
-                    <select
-                      required
-                      value={establishmentId}
-                      onChange={(event) => setEstablishmentId(event.target.value)}
-                      className="rounded-xl border border-outline-variant/70 bg-white px-3 py-2.5"
-                    >
-                      {availableEstablishments.map((establishment) => (
-                        <option key={idOf(establishment)} value={idOf(establishment)}>
-                          {establishment.name}
-                        </option>
-                      ))}
-                    </select>
-                  </label>
-                  <label className="grid gap-1.5 text-sm font-medium">
-                    Offre
-                    <select
-                      required
-                      value={planId}
-                      onChange={(event) => setPlanId(event.target.value)}
-                      className="rounded-xl border border-outline-variant/70 bg-white px-3 py-2.5"
-                    >
-                      {plans.map((plan) => (
-                        <option key={idOf(plan)} value={idOf(plan)}>
-                          {plan.name} · {priceText(plan.price)} · {plan.durationInMonths} mois
-                        </option>
-                      ))}
-                    </select>
-                  </label>
-                  <div className="flex items-end">
-                    <Button type="submit" disabled={busyKey === 'create' || !establishmentId || !planId}>
-                      {busyKey === 'create' ? 'Envoi…' : 'Demander la souscription'}
-                    </Button>
+              </div>
+
+              {establishments.length === 0 && (
+                <Card className="mb-4 p-5">
+                  <p className="text-sm text-on-surface-variant">Aucun établissement n’est associé à votre compte.</p>
+                </Card>
+              )}
+              {establishments.length > 0 && !canChoose && (
+                <p className="mb-4 rounded-xl bg-surface-container-low px-4 py-3 text-sm text-on-surface-variant">
+                  Tous vos établissements ont déjà un abonnement actif, suspendu ou en attente. Utilisez le renouvellement ci-dessous.
+                </p>
+              )}
+
+              {plans.length === 0
+                ? <Card className="p-5 text-sm text-on-surface-variant">Aucune offre n’est disponible pour le moment.</Card>
+                : (
+                  <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
+                    {plans.map((plan) => {
+                      const pid = idOf(plan);
+                      const isSelected = pid === planId;
+                      const monthly = monthlyPriceText(plan);
+                      return (
+                        <Card
+                          key={pid}
+                          className={`flex flex-col p-5 ${isSelected ? 'ring-2 ring-primary' : ''}`}
+                        >
+                          <div className="flex items-start justify-between gap-2">
+                            <h3 className="font-headline text-xl font-semibold">{plan.name}</h3>
+                            {isSelected && <Badge tone="green">Sélectionnée</Badge>}
+                          </div>
+                          {plan.description && (
+                            <p className="mt-1 text-sm text-on-surface-variant">{plan.description}</p>
+                          )}
+
+                          <p className="mt-4 font-headline text-3xl font-bold">{priceText(plan.price)}</p>
+                          <p className="text-sm text-on-surface-variant">
+                            pour {durationText(plan.durationInMonths)}
+                            {monthly && ` · ${monthly}`}
+                          </p>
+
+                          <ul className="mt-4 flex-1 space-y-2 border-t border-outline-variant/50 pt-4 text-sm">
+                            {(plan.features ?? []).length === 0
+                              ? <li className="text-on-surface-variant">Aucune fonctionnalité détaillée.</li>
+                              : plan.features.map((feature) => (
+                                <li key={feature} className="flex items-start gap-2">
+                                  <Check size={16} className="mt-0.5 shrink-0 text-secondary" aria-hidden="true" />
+                                  <span>{feature}</span>
+                                </li>
+                              ))}
+                          </ul>
+
+                          <Button
+                            className="mt-5 w-full justify-center"
+                            variant={isSelected ? 'outline' : undefined}
+                            onClick={() => choosePlan(plan)}
+                            disabled={!canChoose || isSelected}
+                          >
+                            {isSelected ? 'Offre choisie' : 'Choisir cette offre'}
+                          </Button>
+                        </Card>
+                      );
+                    })}
                   </div>
-                </form>
-              </Card>
+                )}
+            </section>
+
+           
+
+            {/* 3. Confirmation de la demande */}
+            {selectedPlan && canChoose && (
+              <section ref={confirmationRef} aria-labelledby="confirmation-title">
+                <Card className="p-5 ring-2 ring-primary/30">
+                  <div className="flex items-start justify-between gap-3">
+                    <div>
+                      <h2 id="confirmation-title" className="font-headline text-lg font-semibold">Confirmer votre demande</h2>
+                      <p className="mt-1 text-sm text-on-surface-variant">
+                        Vous avez choisi l’offre <strong>{selectedPlan.name}</strong> :{' '}
+                        {priceText(selectedPlan.price)} pour {durationText(selectedPlan.durationInMonths)}.
+                      </p>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => setPlanId('')}
+                      className="rounded-lg p-1.5 text-on-surface-variant hover:bg-surface-container-low"
+                      aria-label="Annuler le choix de l’offre"
+                    >
+                      <X size={16} />
+                    </button>
+                  </div>
+                  <form onSubmit={createSubscription} className="mt-4 grid gap-3 md:grid-cols-[1fr_auto] md:items-end">
+                    <label className="grid gap-1.5 text-sm font-medium">
+                      Établissement concerné
+                      <select
+                        required
+                        value={establishmentId}
+                        onChange={(event) => setEstablishmentId(event.target.value)}
+                        className="rounded-xl border border-outline-variant/70 bg-white px-3 py-2.5"
+                      >
+                        {availableEstablishments.map((establishment) => (
+                          <option key={idOf(establishment)} value={idOf(establishment)}>
+                            {establishment.name}
+                          </option>
+                        ))}
+                      </select>
+                    </label>
+                    <div className="flex gap-2">
+                      <Button type="button" variant="outline" onClick={() => setPlanId('')}>
+                        Annuler
+                      </Button>
+                      <Button type="submit" disabled={busyKey === 'create' || !establishmentId || !planId}>
+                        {busyKey === 'create' ? 'Envoi…' : 'Confirmer la demande'}
+                      </Button>
+                    </div>
+                  </form>
+                </Card>
+              </section>
             )}
 
-            {establishments.length === 0 && (
-              <Card className="p-5">
-                <p className="text-sm text-on-surface-variant">Aucun établissement n’est associé à votre compte.</p>
-              </Card>
-            )}
-
+            {/* 4. Vos abonnements */}
             <section>
               <div className="mb-3">
                 <h2 className="font-headline text-lg font-semibold">Vos abonnements</h2>
@@ -292,9 +419,7 @@ export default function ManagerSubscriptionPage() {
                     const payment = paymentForSubscription(payments, subscription);
                     const snapshot = subscription.planSnapshot;
                     const planName = snapshot?.name || subscription.planId?.name || 'Offre historique';
-                    const canRenew = ['Active', 'Expired'].includes(subscription.status)
-                      || (subscription.status === 'Active'
-                        && new Date(subscription.endDate).getTime() <= Date.now());
+                    const canRenew = ['Active', 'Expired'].includes(subscription.status);
                     const method = selectedMethod(subscription);
                     return (
                       <Card key={id} className="p-5">

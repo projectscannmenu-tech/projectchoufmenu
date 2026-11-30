@@ -12,7 +12,6 @@ export const updateUserStatus = asyncHandler(async (req, res) => {
   const data = await usersService.updateManagerStatus(req.params.userId, req.body.status);
   return sendSuccess(res, { message: 'Manager account status updated', data });
 });
-export const deleteUser = notImplemented('User deletion');
 
 // --- Gérant : gestion des serveurs ---
 export const listWaiters = asyncHandler(async (req, res) => {
