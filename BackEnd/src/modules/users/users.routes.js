@@ -6,9 +6,9 @@ import { requireActiveSubscription } from '../../middlewares/require-active-subs
 import { UserRole } from '../../shared/constants/roles.js';
 import {
   createWaiter,
-  deleteUser,
+ 
   deleteWaiter,
-  getManagerDetails,
+ 
   listManagers,
   listWaiters,
   updateUserStatus,
@@ -33,9 +33,9 @@ import {
 export const userRoutes = Router();
 userRoutes.use(authenticate, authorize(UserRole.ADMIN));
 userRoutes.get('/managers', validate(listManagersQuerySchema), listManagers);
-userRoutes.get('/managers/:userId', validate(managerIdSchema), getManagerDetails);
+// userRoutes.get('/managers/:userId', validate(managerIdSchema), getManagerDetails);
 userRoutes.patch('/:userId/status', validate(updateUserStatusSchema), updateUserStatus);
-userRoutes.delete('/:userId', validate(managerIdSchema), deleteUser);
+// userRoutes.delete('/:userId', validate(managerIdSchema), deleteUser);
 
 
 
