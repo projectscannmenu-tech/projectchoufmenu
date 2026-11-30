@@ -12,16 +12,26 @@ function idOf(record) {
   return record?.id ?? record?._id ?? '';
 }
 
+
 function formatPrice(value) {
-  const amount = typeof value === 'string' ? value : value?.$numberDecimal || '';
-  if (!amount) return '—';
+  if (value === null || value === undefined || value === '') {
+    return '—';
+  }
+
+  const amount = typeof value === 'object'
+    ? value.$numberDecimal ?? value.toString()
+    : value;
+
   const numericAmount = Number(amount);
+
   if (!Number.isFinite(numericAmount)) return '—';
+
   return `${new Intl.NumberFormat('fr-TN', {
     minimumFractionDigits: 2,
     maximumFractionDigits: 3,
   }).format(numericAmount)} TND`;
 }
+
 
 export default function CustomerMenuPage() {
   const { slug, tableId } = useParams();
