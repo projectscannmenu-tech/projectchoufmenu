@@ -44,5 +44,8 @@ export const establishmentsRepository = {
       runValidators: true,
     });
   },
+  async deleteById(id, options = {}) {
+  return Establishment.findByIdAndDelete(id, options);
+},
 };
 

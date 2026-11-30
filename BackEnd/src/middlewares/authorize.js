@@ -5,6 +5,11 @@ import { asyncHandler } from '../shared/utils/async-handler.js';
 
 export function authorize(...allowedRoles) {
   return (req, _res, next) => {
+    console.log('AUTHORIZATION DEBUG:', {
+      userId: req.user?.id,
+      role: req.user?.role,
+      allowedRoles,
+    });
     if (!req.user || !allowedRoles.includes(req.user.role)) {
       return next(new AppError('You are not allowed to perform this action', {
         statusCode: 403,

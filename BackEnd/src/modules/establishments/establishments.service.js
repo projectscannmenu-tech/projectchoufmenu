@@ -95,5 +95,27 @@ export const establishmentsService = {
     }
     return establishmentsRepository.updateById(establishmentId, changes);
   },
+  async deleteForManager(user, establishmentId) {
+  const establishment = await establishmentsRepository.findById(establishmentId);
+  if (!establishment) {
+    throw new AppError('Establishment not found', { statusCode: 404, code: 'NOT_FOUND' });
+  }
+  if (establishment.managerId.toString() !== user.id) {
+    throw new AppError('You are not allowed to access this establishment', {
+      statusCode: 403,
+      code: 'FORBIDDEN',
+    });
+  }
+
+  const session = await mongoose.startSession();
+  try {
+    await session.withTransaction(async () => {
+      await establishmentsRepository.deleteById(establishmentId, { session });
+      await usersRepository.removeEstablishment(user.id, establishmentId, session);
+    });
+  } finally {
+    await session.endSession();
+  }
+},
 };
 

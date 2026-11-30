@@ -56,15 +56,22 @@ const nextStatuses = {
 
 const progressStatuses = ['Pending', 'Accepted', 'Preparing', 'Ready', 'Served'];
 
+const tabs = [
+  { key: 'all', label: 'Commandes' },
+  { key: 'tables', label: 'Par table' },
+  { key: 'history', label: 'Historique' },
+];
+
 function recordId(record) {
   if (typeof record === 'string') return record;
   return record?.id ?? record?._id ?? '';
 }
 
-function tableName(order) {
-  return typeof order.tableId === 'object'
-    ? order.tableId?.tableNumber || 'Table indisponible'
-    : 'Table indisponible';
+function tableName(order, fallback) {
+  if (order.tableId && typeof order.tableId === 'object' && order.tableId.tableNumber != null) {
+    return String(order.tableId.tableNumber);
+  }
+  return fallback || 'Table indisponible';
 }
 
 function formatPrice(value) {
@@ -91,16 +98,40 @@ function formatDateTime(value) {
   }).format(date);
 }
 
-function normalizeOrder(order) {
+function shortId(order) {
+  return `#${String(order.id).slice(-6).toUpperCase()}`;
+}
+
+function normalizeOrder(order, fallbackTableName) {
   return {
     ...order,
     id: recordId(order),
-    tableName: tableName(order),
+    tableName: tableName(order, fallbackTableName),
     itemSummary: (order.items || [])
       .map((item) => `${item.quantity} × ${item.productName}`)
       .join(', '),
     receivedAt: formatDateTime(order.createdAt),
   };
+}
+
+// Nouvelles commandes (À traiter) en premier, puis les plus récentes.
+function sortOrders(list) {
+  return [...list].sort((a, b) => {
+    const aPending = a.status === 'Pending' ? 0 : 1;
+    const bPending = b.status === 'Pending' ? 0 : 1;
+    if (aPending !== bPending) return aPending - bPending;
+    return new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime();
+  });
+}
+
+function actionMessage(order, action) {
+  const label = shortId(order);
+  if (action === 'accept') return `Commande ${label} acceptée.`;
+  if (action === 'reject') return `Commande ${label} refusée.`;
+  if (action === 'Preparing') return `Commande ${label} passée en préparation.`;
+  if (action === 'Ready') return `Commande ${label} prête à servir.`;
+  if (action === 'Served') return `Commande ${label} marquée comme servie.`;
+  return `Le statut de la commande ${label} a été mis à jour.`;
 }
 
 async function explainForbiddenRequest(error, establishmentId) {
@@ -123,6 +154,52 @@ async function explainForbiddenRequest(error, establishmentId) {
   }
 }
 
+function buildColumns({ busyOrderId, onChange }) {
+  return [
+    {
+      key: 'id',
+      label: 'Commande',
+      render: (order) => (
+        <div className="flex flex-wrap items-center gap-2">
+          <Link to={`/serveur/commandes/${order.id}`} className="font-semibold text-primary hover:underline">
+            {shortId(order)}
+          </Link>
+          {order.status === 'Pending' && <Badge tone="orange">Nouvelle</Badge>}
+        </div>
+      ),
+    },
+    { key: 'tableName', label: 'Table' },
+    { key: 'itemSummary', label: 'Articles', render: (order) => order.itemSummary || '—' },
+    {
+      key: 'totalAmount',
+      label: 'Total',
+      render: (order) => <span className="font-semibold">{formatPrice(order.totalAmount)}</span>,
+    },
+    { key: 'receivedAt', label: 'Reçue à' },
+    {
+      key: 'status',
+      label: 'Statut',
+      render: (order) => <Badge tone={statusTones[order.status] || 'gray'}>{statusNames[order.status] || order.status}</Badge>,
+    },
+    {
+      key: 'action',
+      label: 'Action',
+      render: (order) => (
+        <div className="flex flex-wrap items-center gap-2">
+          <Link to={`/serveur/commandes/${order.id}`} className="inline-flex items-center gap-1 text-xs font-bold text-primary">
+            Détails <ArrowRight size={14} />
+          </Link>
+          <OrderActionButton
+            order={order}
+            busy={busyOrderId === order.id}
+            onChange={onChange}
+          />
+        </div>
+      ),
+    },
+  ];
+}
+
 export default function ServerPages({ page }) {
   const { user } = useAuth();
   const { orderId } = useParams();
@@ -137,7 +214,23 @@ export default function ServerPages({ page }) {
   const [lastUpdated, setLastUpdated] = useState(null);
   const [search, setSearch] = useState('');
   const [statusFilter, setStatusFilter] = useState('');
+  const [tab, setTab] = useState(page === 'tables' ? 'tables' : page === 'history' ? 'history' : 'all');
+  const [tables, setTables] = useState([]);
+  const [selectedTableId, setSelectedTableId] = useState('');
+  const [tableOrders, setTableOrders] = useState([]);
+  const [tableLoading, setTableLoading] = useState(false);
+  const [history, setHistory] = useState([]);
+  const [historyLoading, setHistoryLoading] = useState(false);
+  const [historyLoaded, setHistoryLoaded] = useState(false);
   const loadSequence = useRef(0);
+  const tableSequence = useRef(0);
+  const historySequence = useRef(0);
+
+  useEffect(() => {
+    if (page === 'tables') setTab('tables');
+    else if (page === 'history') setTab('history');
+    else if (page === 'orders') setTab('all');
+  }, [page]);
 
   const loadOrders = useCallback(async () => {
     const requestId = ++loadSequence.current;
@@ -157,7 +250,7 @@ export default function ServerPages({ page }) {
       );
       if (!Array.isArray(data)) throw new Error('La réponse des commandes est invalide.');
       if (requestId !== loadSequence.current) return;
-      setOrders(data.map(normalizeOrder));
+      setOrders(data.map((order) => normalizeOrder(order)));
       setHasLoaded(true);
       setLastUpdated(new Date());
     } catch (requestError) {
@@ -166,6 +259,71 @@ export default function ServerPages({ page }) {
     } finally {
       if (requestId === loadSequence.current) setIsLoading(false);
     }
+  }, [establishmentId]);
+
+  const loadHistory = useCallback(async () => {
+    const requestId = ++historySequence.current;
+    if (!establishmentId) return;
+    setHistoryLoading(true);
+    setError('');
+    try {
+      const { data } = await apiRequest(
+        `/establishments/${establishmentId}/orders/history`,
+        { token: getAccessToken() },
+      );
+      if (!Array.isArray(data)) throw new Error('La réponse de l’historique est invalide.');
+      if (requestId !== historySequence.current) return;
+      setHistory(data.map((order) => normalizeOrder(order)));
+      setHistoryLoaded(true);
+    } catch (requestError) {
+      if (requestId !== historySequence.current) return;
+      setError(requestError.message || 'Impossible de charger l’historique.');
+    } finally {
+      if (requestId === historySequence.current) setHistoryLoading(false);
+    }
+  }, [establishmentId]);
+
+  const tableNameById = useCallback((id) => (
+    tables.find((table) => recordId(table) === id)?.tableNumber
+  ), [tables]);
+
+  const loadTableOrders = useCallback(async () => {
+    const requestId = ++tableSequence.current;
+    if (!establishmentId || !selectedTableId) {
+      setTableOrders([]);
+      return;
+    }
+    setTableLoading(true);
+    setError('');
+    try {
+      const { data } = await apiRequest(
+        `/establishments/${establishmentId}/orders/tables/${selectedTableId}`,
+        { token: getAccessToken() },
+      );
+      if (!Array.isArray(data)) throw new Error('La réponse des commandes de la table est invalide.');
+      if (requestId !== tableSequence.current) return;
+      const fallback = tableNameById(selectedTableId);
+      setTableOrders(data.map((order) => normalizeOrder(order, fallback != null ? String(fallback) : undefined)));
+    } catch (requestError) {
+      if (requestId !== tableSequence.current) return;
+      setError(requestError.message || 'Impossible de charger les commandes de cette table.');
+    } finally {
+      if (requestId === tableSequence.current) setTableLoading(false);
+    }
+  }, [establishmentId, selectedTableId, tableNameById]);
+
+  // Liste des tables (si la route n'est pas accessible au Serveur, on se rabat sur les tables vues dans les commandes).
+  useEffect(() => {
+    if (!establishmentId) return;
+    let cancelled = false;
+    apiRequest(`/establishments/${establishmentId}/tables`, { token: getAccessToken() })
+      .then(({ data }) => {
+        if (!cancelled && Array.isArray(data)) setTables(data);
+      })
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+    };
   }, [establishmentId]);
 
   useEffect(() => {
@@ -179,9 +337,19 @@ export default function ServerPages({ page }) {
     };
   }, [establishmentId, loadOrders, page]);
 
+  useEffect(() => {
+    if (page === 'detail' || tab !== 'history') return;
+    loadHistory();
+  }, [tab, page, loadHistory]);
+
+  useEffect(() => {
+    if (page === 'detail' || tab !== 'tables') return;
+    loadTableOrders();
+  }, [tab, page, loadTableOrders, lastUpdated]);
+
   async function changeStatus(order, action) {
     if (!establishmentId || !order?.id) return;
-    if (action === 'reject' && !window.confirm('Refuser cette commande ?')) return;
+    if (action === 'reject' && !window.confirm(`Refuser la commande ${shortId(order)} ?`)) return;
     setBusyOrderId(order.id);
     setError('');
     setNotice('');
@@ -201,8 +369,9 @@ export default function ServerPages({ page }) {
           },
         );
       }
-      setNotice('Le statut de la commande a été mis à jour.');
+      setNotice(actionMessage(order, action));
       await loadOrders();
+      if (tab === 'history') await loadHistory();
     } catch (requestError) {
       setError(requestError.message || 'Impossible de modifier cette commande.');
     } finally {
@@ -210,19 +379,34 @@ export default function ServerPages({ page }) {
     }
   }
 
-  const activeOrders = orders.filter((order) => (
+  const activeOrders = useMemo(() => sortOrders(orders.filter((order) => (
     ['Pending', 'Accepted', 'Preparing', 'Ready'].includes(order.status)
-  ));
+  ))), [orders]);
+
   const filteredOrders = useMemo(() => {
     const needle = search.trim().toLocaleLowerCase('fr');
-    return orders.filter((order) => {
+    return sortOrders(orders.filter((order) => {
       if (statusFilter && order.status !== statusFilter) return false;
       if (!needle) return true;
       return `${order.id} ${order.tableName} ${order.itemSummary}`
         .toLocaleLowerCase('fr')
         .includes(needle);
-    });
+    }));
   }, [orders, search, statusFilter]);
+
+  const tableOptions = useMemo(() => {
+    const map = new Map();
+    tables.forEach((table) => {
+      if (table?.tableNumber != null) map.set(recordId(table), String(table.tableNumber));
+    });
+    orders.forEach((order) => {
+      const id = recordId(order.tableId);
+      if (id && !map.has(id) && order.tableName !== 'Table indisponible') map.set(id, order.tableName);
+    });
+    return [...map.entries()]
+      .map(([id, name]) => ({ id, name }))
+      .sort((a, b) => a.name.localeCompare(b.name, 'fr', { numeric: true }));
+  }, [tables, orders]);
 
   const tableOrderCounts = useMemo(() => {
     const counts = new Map();
@@ -230,44 +414,10 @@ export default function ServerPages({ page }) {
       if (order.tableName === 'Table indisponible') continue;
       counts.set(order.tableName, (counts.get(order.tableName) || 0) + 1);
     }
-    return [...counts.entries()].sort((left, right) => left[0].localeCompare(right[0], 'fr'));
+    return [...counts.entries()].sort((left, right) => left[0].localeCompare(right[0], 'fr', { numeric: true }));
   }, [activeOrders]);
 
-  const columns = [
-    {
-      key: 'id',
-      label: 'Commande',
-      render: (order) => (
-        <Link to={`/serveur/commandes/${order.id}`} className="font-semibold text-primary hover:underline">
-          #{String(order.id).slice(-6).toUpperCase()}
-        </Link>
-      ),
-    },
-    { key: 'tableName', label: 'Table' },
-    { key: 'itemSummary', label: 'Articles', render: (order) => order.itemSummary || '—' },
-    { key: 'receivedAt', label: 'Reçue à' },
-    {
-      key: 'status',
-      label: 'Statut',
-      render: (order) => <Badge tone={statusTones[order.status] || 'gray'}>{statusNames[order.status] || order.status}</Badge>,
-    },
-    {
-      key: 'action',
-      label: 'Action',
-      render: (order) => (
-        <div className="flex flex-wrap items-center gap-2">
-          <Link to={`/serveur/commandes/${order.id}`} className="inline-flex items-center gap-1 text-xs font-bold text-primary">
-            Détails <ArrowRight size={14} />
-          </Link>
-          <OrderActionButton
-            order={order}
-            busy={busyOrderId === order.id}
-            onChange={changeStatus}
-          />
-        </div>
-      ),
-    },
-  ];
+  const columns = buildColumns({ busyOrderId, onChange: changeStatus });
 
   if (page === 'detail') {
     return (
@@ -294,43 +444,127 @@ export default function ServerPages({ page }) {
   const preparingCount = orders.filter((order) => order.status === 'Preparing').length;
   const readyCount = orders.filter((order) => order.status === 'Ready').length;
 
-  if (page === 'orders') {
+  if (page === 'orders' || page === 'tables' || page === 'history') {
+    const refresh = () => {
+      loadOrders();
+      if (tab === 'history') loadHistory();
+    };
     return (
       <>
         <PageHeader
           eyebrow="Le service en salle"
-          title="Commandes reçues"
-          description="Commandes de votre établissement chargées depuis le Backend et actualisées automatiquement."
+          title="Commandes"
+          description="Commandes de votre établissement, actualisées automatiquement."
           action={(
-            <Button variant="outline" onClick={loadOrders} disabled={isLoading}>
-              <RefreshCw size={15} className={isLoading ? 'animate-spin' : ''} /> Actualiser
+            <Button variant="outline" onClick={refresh} disabled={isLoading || historyLoading}>
+              <RefreshCw size={15} className={isLoading || historyLoading ? 'animate-spin' : ''} /> Actualiser
             </Button>
           )}
         />
+        <div role="tablist" aria-label="Affichage des commandes" className="mb-5 inline-flex gap-1 rounded-2xl bg-surface-container-low p-1">
+          {tabs.map((item) => (
+            <button
+              key={item.key}
+              type="button"
+              role="tab"
+              aria-selected={tab === item.key}
+              onClick={() => setTab(item.key)}
+              className={`rounded-xl px-4 py-2 text-sm font-semibold ${tab === item.key ? 'bg-white text-primary shadow-sm' : 'text-on-surface-variant hover:text-primary'}`}
+            >
+              {item.label}
+              {item.key === 'all' && pendingCount > 0 && (
+                <span className="ml-2 rounded-full bg-primary px-2 py-0.5 text-xs text-white">{pendingCount}</span>
+              )}
+            </button>
+          ))}
+        </div>
         {error && <ErrorBanner message={error} />}
         {notice && <NoticeBanner message={notice} />}
-        <OrderFilters
-          orders={orders}
-          search={search}
-          onSearch={setSearch}
-          status={statusFilter}
-          onStatus={setStatusFilter}
-        />
-        {!hasLoaded && isLoading
-          ? <LoadingMessage text="Chargement des commandes…" />
-          : !hasLoaded
-            ? <Card className="p-6 text-sm text-on-surface-variant">Les commandes ne sont pas disponibles tant que le serveur n’a pas répondu.</Card>
-            : isLoading
-              ? <p role="status" className="mb-3 text-xs text-on-surface-variant">Actualisation…</p>
-              : null}
-        {hasLoaded && (
-          <DataTable
-            columns={columns}
-            rows={filteredOrders}
-            emptyMessage="Aucune commande réelle ne correspond à ces filtres."
-          />
+
+        {tab === 'all' && (
+          <>
+            {pendingCount > 0 && (
+              <div className="mb-4 flex flex-wrap items-center justify-between gap-3 rounded-xl bg-orange-500/10 px-4 py-3 text-sm">
+                <span className="font-semibold">
+                  {pendingCount} nouvelle{pendingCount > 1 ? 's' : ''} commande{pendingCount > 1 ? 's' : ''} à traiter
+                </span>
+                <Button size="sm" variant="outline" onClick={() => setStatusFilter('Pending')}>
+                  Voir les commandes à traiter
+                </Button>
+              </div>
+            )}
+            <OrderFilters
+              orders={orders}
+              search={search}
+              onSearch={setSearch}
+              status={statusFilter}
+              onStatus={setStatusFilter}
+            />
+            {!hasLoaded && isLoading
+              ? <LoadingMessage text="Chargement des commandes…" />
+              : !hasLoaded
+                ? <Card className="p-6 text-sm text-on-surface-variant">Les commandes ne sont pas disponibles tant que le serveur n’a pas répondu.</Card>
+                : isLoading
+                  ? <p role="status" className="mb-3 text-xs text-on-surface-variant">Actualisation…</p>
+                  : null}
+            {hasLoaded && (
+              <DataTable
+                columns={columns}
+                rows={filteredOrders}
+                emptyMessage="Aucune commande ne correspond à ces filtres."
+              />
+            )}
+            {lastUpdated && <LastUpdated value={lastUpdated} />}
+          </>
         )}
-        {lastUpdated && <LastUpdated value={lastUpdated} />}
+
+        {tab === 'tables' && (
+          <>
+            <div className="mb-4 grid gap-3 sm:max-w-sm">
+              <label className="grid gap-1.5 text-xs font-semibold text-on-surface-variant">
+                Choisir une table
+                <select
+                  value={selectedTableId}
+                  onChange={(event) => setSelectedTableId(event.target.value)}
+                  className="rounded-xl border border-outline-variant bg-white px-4 py-2.5 text-sm font-normal text-on-surface outline-none focus:border-primary focus:ring-4 focus:ring-primary/10"
+                >
+                  <option value="">Sélectionner une table…</option>
+                  {tableOptions.map((table) => (
+                    <option key={table.id} value={table.id}>Table {table.name}</option>
+                  ))}
+                </select>
+              </label>
+            </div>
+            {!selectedTableId
+              ? <Card className="p-6 text-sm text-on-surface-variant">Sélectionnez une table pour afficher ses commandes et leur statut.</Card>
+              : tableLoading && tableOrders.length === 0
+                ? <LoadingMessage text="Chargement des commandes de la table…" />
+                : (
+                  <DataTable
+                    columns={columns}
+                    rows={sortOrders(tableOrders)}
+                    emptyMessage="Cette table n’a aucune commande."
+                  />
+                )}
+          </>
+        )}
+
+        {tab === 'history' && (
+          <>
+            <p className="mb-3 text-sm text-on-surface-variant">Commandes servies, refusées et annulées.</p>
+            {!historyLoaded && historyLoading
+              ? <LoadingMessage text="Chargement de l’historique…" />
+              : !historyLoaded
+                ? <Card className="p-6 text-sm text-on-surface-variant">L’historique n’est pas disponible tant que le serveur n’a pas répondu.</Card>
+                : (
+                  <DataTable
+                    columns={columns}
+                    rows={[...history].sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime())}
+                    emptyMessage="Aucune commande terminée, refusée ou annulée pour le moment."
+                  />
+                )}
+          </>
+        )}
       </>
     );
   }
@@ -366,7 +600,7 @@ export default function ServerPages({ page }) {
                   <div className="mb-3 flex items-center justify-between">
                     <div>
                       <h2 className="font-headline text-lg font-semibold">Commandes en cours</h2>
-                      <p className="mt-1 text-xs text-on-surface-variant">Les statuts et horaires sont ceux enregistrés par le serveur.</p>
+                      <p className="mt-1 text-xs text-on-surface-variant">Les nouvelles commandes apparaissent en premier.</p>
                     </div>
                     <Link to="/serveur/commandes" className="text-xs font-bold text-primary">Tout voir →</Link>
                   </div>
@@ -519,11 +753,11 @@ function ServerOrderDetail({ establishmentId, orderId, onBack }) {
       window.clearInterval(timer);
       requestSequence.current += 1;
     };
-  }, [loadOrder]);
+  }, [loadOrder, establishmentId, orderId]);
 
   async function changeStatus(action) {
     if (!order) return;
-    if (action === 'reject' && !window.confirm('Refuser cette commande ?')) return;
+    if (action === 'reject' && !window.confirm(`Refuser la commande ${shortId(order)} ?`)) return;
     setBusy(true);
     setError('');
     setNotice('');
@@ -543,7 +777,7 @@ function ServerOrderDetail({ establishmentId, orderId, onBack }) {
           },
         );
       }
-      setNotice('Le statut de la commande a été mis à jour.');
+      setNotice(actionMessage(order, action));
       await loadOrder();
     } catch (requestError) {
       setError(requestError.message || 'Impossible de modifier cette commande.');
@@ -569,8 +803,8 @@ function ServerOrderDetail({ establishmentId, orderId, onBack }) {
             <>
               <PageHeader
                 eyebrow={`Reçue le ${order.receivedAt}`}
-                title={`Commande #${String(order.id).slice(-6).toUpperCase()}`}
-                description={`${order.tableName} · Détails issus de la commande enregistrée.`}
+                title={`Commande ${shortId(order)}`}
+                description={`Table ${order.tableName} · Détails issus de la commande enregistrée.`}
                 action={<Badge tone={statusTones[order.status] || 'gray'}>{statusNames[order.status] || order.status}</Badge>}
               />
               <div className="grid gap-5 lg:grid-cols-[1fr_0.7fr]">
@@ -588,7 +822,7 @@ function ServerOrderDetail({ establishmentId, orderId, onBack }) {
                         </div>
                         <div className="text-right">
                           <p className="font-semibold">× {item.quantity}</p>
-                          <p className="mt-1 text-xs text-on-surface-variant">{formatPrice(item.subtotal)}</p>
+                          <p className="mt-1 text-xs text-on-surface-variant">Sous-total : {formatPrice(item.subtotal)}</p>
                         </div>
                       </li>
                     ))}
@@ -610,6 +844,7 @@ function ServerOrderDetail({ establishmentId, orderId, onBack }) {
                     <h2 className="font-headline text-lg font-semibold">Détails du service</h2>
                     <dl className="mt-4 space-y-3 text-sm">
                       <div className="flex justify-between gap-4"><dt className="text-on-surface-variant">Table</dt><dd className="font-semibold">{order.tableName}</dd></div>
+                      <div className="flex justify-between gap-4"><dt className="text-on-surface-variant">Statut</dt><dd className="font-semibold">{statusNames[order.status] || order.status}</dd></div>
                       <div className="flex justify-between gap-4"><dt className="text-on-surface-variant">Reçue à</dt><dd className="font-semibold">{order.receivedAt}</dd></div>
                       {order.waiterId && (
                         <div className="flex justify-between gap-4"><dt className="text-on-surface-variant">Serveur assigné</dt><dd className="font-semibold">{typeof order.waiterId === 'object' ? order.waiterId.fullName : 'Assignée'}</dd></div>

@@ -10,11 +10,13 @@ import {
   listEstablishments,
   uploadEstablishmentImage,
   updateEstablishment,
+  deleteEstablishment,
+  
 } from './establishments.controller.js';
 import {
   adminEstablishmentsQuerySchema,
   createEstablishmentSchema,
-  updateEstablishmentSchema,
+  updateEstablishmentSchema,establishmentIdSchema
 } from './establishments.validator.js';
 
 export const adminEstablishmentRoutes = Router();
@@ -37,5 +39,10 @@ establishmentRoutes.patch(
   authorize(UserRole.MANAGER),
   validate(updateEstablishmentSchema),
   updateEstablishment,
+);
+establishmentRoutes.delete(
+  '/:establishmentId',
+  validate(establishmentIdSchema),
+  deleteEstablishment,
 );
 
