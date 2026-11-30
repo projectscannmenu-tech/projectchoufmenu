@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import {
-  Check, Edit3, ImagePlus, MapPin, Phone, Plus, Store, UtensilsCrossed, X,
+  Check, Edit3, ImagePlus, MapPin,Trash2, Phone, Plus, Store, UtensilsCrossed, X,
 } from 'lucide-react';
 import Badge from '../../components/ui/Badge.jsx';
 import Button from '../../components/ui/Button.jsx';
@@ -121,6 +121,9 @@ export  function ImageUploader({ label, hint, value, onChange, token, round = fa
 /* ---------- Page ---------- */
 export default function EstablishmentsPage() {
   const token = getAccessToken();
+  const [toDelete, setToDelete] = useState(null);
+const [deleting, setDeleting] = useState(false);
+const [deleteError, setDeleteError] = useState('');
   const {
     establishments: items,
     loading,
@@ -172,6 +175,33 @@ export default function EstablishmentsPage() {
     setUploadingCount((count) => Math.max(0, count + (busy ? 1 : -1)));
   }
 
+  function askDelete(item) {
+  setToDelete(item);
+  setDeleteError('');
+}
+
+async function confirmDelete() {
+  if (!toDelete) return;
+  const deletedId = getId(toDelete);
+  setDeleting(true);
+  setDeleteError('');
+  try {
+    await establishmentsService.remove(deletedId, token);
+
+    // si on supprime l'établissement actif, on bascule sur un autre
+    if (deletedId === activeEstablishmentId) {
+      const next = items.find((item) => getId(item) !== deletedId);
+      setActiveEstablishmentId(next ? getId(next) : null);
+    }
+
+    setToDelete(null);
+    await refresh();
+  } catch (error) {
+    setDeleteError(error.message);
+  } finally {
+    setDeleting(false);
+  }
+}
   async function submit(event) {
     event.preventDefault();
     setSaving(true);
@@ -259,6 +289,13 @@ export default function EstablishmentsPage() {
                 >
                   <Edit3 size={16} />
                 </button>
+                <button
+    onClick={() => askDelete(item)}
+    aria-label={`Supprimer ${item.name}`}
+    className="rounded-lg p-2 text-on-surface-variant hover:bg-error/10 hover:text-error"
+  >
+    <Trash2 size={16} />
+  </button>
               </div>
 
               {item.description && (

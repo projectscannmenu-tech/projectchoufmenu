@@ -18,4 +18,8 @@ export const establishmentsService = {
     formData.append('image', file); // ⚠️ doit correspondre au nom dans ton middleware upload.js
     return apiRequest('/establishments/images', { method: 'POST', body: formData, token });
   },
+
+  async remove(id, token) {
+  return apiRequest(`/establishments/${id}`, { method: 'DELETE', token });
+},
 };

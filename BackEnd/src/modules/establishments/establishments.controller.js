@@ -31,3 +31,8 @@ export const uploadEstablishmentImage = asyncHandler(async (req, res) => {
   return sendSuccess(res, { message: 'Image uploaded', data });
 });
 
+export const deleteEstablishment = asyncHandler(async (req, res) => {
+  await establishmentsService.deleteForManager(req.user, req.params.establishmentId);
+  return sendSuccess(res, { message: 'Establishment deleted', data: null });
+});
+

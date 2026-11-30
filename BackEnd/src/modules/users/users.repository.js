@@ -91,5 +91,12 @@ export const usersRepository = {
       { session },
     );
   },
+  async removeEstablishment(userId, establishmentId, session) {
+  return User.updateOne(
+    { _id: userId },
+    { $pull: { establishments: establishmentId } },
+    { session },
+  );
+},
 };
 
