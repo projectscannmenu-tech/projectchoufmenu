@@ -14,6 +14,7 @@ import { publicMenuRoutes } from '../modules/public-menu/public-menu.routes.js';
 import { sendSuccess } from '../shared/utils/api-response.js';
 import { searchRoutes } from '../modules/search/search.routes.js';
 import { userRoutes, waiterRoutes, invitationRoutes } from '../modules/users/users.routes.js';
+import { waiterSpaceRoutes } from '../modules/waiter-space/waiter-space.routes.js';
 
 export const apiRoutes = Router();
 
@@ -30,7 +31,7 @@ apiRoutes.use('/establishments/:establishmentId/categories', categoryRoutes);
 apiRoutes.use('/establishments/:establishmentId/products', productRoutes);
 apiRoutes.use('/establishments/:establishmentId/tables', tableRoutes);
 apiRoutes.use('/invitations', invitationRoutes);
-
+apiRoutes.use('/waiter', waiterSpaceRoutes);
 apiRoutes.use('/establishments/:establishmentId/orders', orderRoutes);
 apiRoutes.use('/public/establishments', publicMenuRoutes);
 apiRoutes.use('/public/orders', publicOrderRoutes);

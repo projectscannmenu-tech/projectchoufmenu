@@ -14,7 +14,6 @@ const pageNames = {
   produits: 'Produits',
   tables: 'Tables',
   'qr-codes': 'QR Codes',
-  commandes: 'Commandes',
   equipe: 'Mon équipe',
   utilisateurs: 'Utilisateurs',
   etablissements: 'Établissements',
