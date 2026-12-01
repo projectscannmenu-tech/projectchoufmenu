@@ -5,7 +5,7 @@ import { categoryRoutes } from '../modules/categories/categories.routes.js';
 import { productRoutes } from '../modules/products/products.routes.js';
 import { tableRoutes } from '../modules/tables/tables.routes.js';
 import { orderRoutes, publicOrderRoutes } from '../modules/orders/orders.routes.js';
-import { subscriptionPlanRoutes } from '../modules/subscription-plans/subscription-plans.routes.js';
+import { subscriptionPlanRoutes,publicPlanRoutes } from '../modules/subscription-plans/subscription-plans.routes.js';
 import { subscriptionRoutes } from '../modules/subscriptions/subscriptions.routes.js';
 import { dashboardRoutes } from '../modules/dashboard/dashboard.routes.js';
 import { paymentMethodRoutes } from '../modules/payment-methods/payment-methods.routes.js';
@@ -35,6 +35,8 @@ apiRoutes.use('/waiter', waiterSpaceRoutes);
 apiRoutes.use('/establishments/:establishmentId/orders', orderRoutes);
 apiRoutes.use('/public/establishments', publicMenuRoutes);
 apiRoutes.use('/public/orders', publicOrderRoutes);
+apiRoutes.use('/subscription-plans/public', publicPlanRoutes);
+
 apiRoutes.use('/subscription-plans', subscriptionPlanRoutes);
 apiRoutes.use('/subscriptions', subscriptionRoutes);
 apiRoutes.use('/payment-methods', paymentMethodRoutes);

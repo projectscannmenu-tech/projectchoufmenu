@@ -33,4 +33,12 @@ export const subscriptionPlansRepository = {
       { new: true, runValidators: true },
     );
   },
+  // subscription-plans.repository.js
+findAvailablePublic() {
+  return SubscriptionPlan
+    .find({ status: SubscriptionPlanStatus.ACTIVE })
+    .select('name description price durationInMonths features')
+    .sort({ price: 1 })
+    .lean();
+},
 };

@@ -32,4 +32,7 @@ export const subscriptionPlansService = {
     if (!plan) throw planNotFound();
     return plan;
   },
+  listPublic() {
+  return subscriptionPlansRepository.findAvailablePublic();
+},
 };
