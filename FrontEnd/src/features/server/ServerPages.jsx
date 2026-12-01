@@ -14,8 +14,7 @@ import Card from '../../components/ui/Card.jsx';
 import DataTable from '../../components/ui/DataTable.jsx';
 import PageHeader from '../../components/ui/PageHeader.jsx';
 import StatCard from '../../components/ui/StatCard.jsx';
-import { apiRequest } from '../../services/apiClient.js';
-import { useAuth } from '../auth/AuthContext.jsx';
+import { waiterSpaceService } from '../../services/waiterSpaceService.js';import { useAuth } from '../auth/AuthContext.jsx';
 import { getAccessToken } from '../auth/authStorage.js';
 
 const orderStatuses = [
@@ -134,24 +133,18 @@ function actionMessage(order, action) {
   return `Le statut de la commande ${label} a été mis à jour.`;
 }
 
-async function explainForbiddenRequest(error, establishmentId) {
-  if (error.status !== 403 || error.message !== 'You are not allowed to perform this action') {
-    return error.message || 'Impossible de charger les commandes.';
+function explainError(error, fallback) {
+  const message = error?.message || '';
+  if (message === 'You are not allowed to perform this action') {
+    return 'Ce compte n’a pas le rôle Serveur. Reconnectez-vous avec un compte Serveur.';
   }
-
-  try {
-    const { data } = await apiRequest('/auth/me', { token: getAccessToken() });
-    const apiEstablishmentId = recordId(data?.establishmentId);
-    if (data?.role !== 'Waiter') {
-      return `Le Backend identifie ce compte avec le rôle « ${data?.role || 'inconnu'} », pas « Waiter ». Vérifiez le rôle du compte Serveur auprès du gérant.`;
-    }
-    if (!apiEstablishmentId || apiEstablishmentId !== establishmentId) {
-      return 'Le compte Serveur et l’établissement demandé ne correspondent pas. Déconnectez-vous puis reconnectez-vous avec le compte associé à cet établissement.';
-    }
-    return 'Le compte est bien identifié comme Waiter, mais le Backend actif refuse encore cette route. Redémarrez le Backend depuis le dossier BackEnd, puis déconnectez-vous et reconnectez-vous.';
-  } catch {
-    return error.message;
+  if (message === 'An active subscription is required for this feature') {
+    return 'L’abonnement de cet établissement n’est pas actif. Contactez le gérant.';
   }
+  if (message === 'No establishment is assigned to this account') {
+    return 'Ce compte n’est associé à aucun établissement. Contactez le gérant.';
+  }
+  return message || fallback;
 }
 
 function buildColumns({ busyOrderId, onChange }) {
@@ -204,7 +197,9 @@ export default function ServerPages({ page }) {
   const { user } = useAuth();
   const { orderId } = useParams();
   const navigate = useNavigate();
-  const establishmentId = user?.establishmentId || '';
+  const hasEstablishment = Boolean(
+    Array.isArray(user?.establishmentId) ? user.establishmentId.length : user?.establishmentId,
+  );
   const [orders, setOrders] = useState([]);
   const [isLoading, setIsLoading] = useState(false);
   const [hasLoaded, setHasLoaded] = useState(false);
@@ -215,7 +210,6 @@ export default function ServerPages({ page }) {
   const [search, setSearch] = useState('');
   const [statusFilter, setStatusFilter] = useState('');
   const [tab, setTab] = useState(page === 'tables' ? 'tables' : page === 'history' ? 'history' : 'all');
-  const [tables, setTables] = useState([]);
   const [selectedTableId, setSelectedTableId] = useState('');
   const [tableOrders, setTableOrders] = useState([]);
   const [tableLoading, setTableLoading] = useState(false);
@@ -225,6 +219,11 @@ export default function ServerPages({ page }) {
   const loadSequence = useRef(0);
   const tableSequence = useRef(0);
   const historySequence = useRef(0);
+  const ordersRef = useRef([]);
+
+  useEffect(() => {
+    ordersRef.current = orders;
+  }, [orders]);
 
   useEffect(() => {
     if (page === 'tables') setTab('tables');
@@ -234,7 +233,7 @@ export default function ServerPages({ page }) {
 
   const loadOrders = useCallback(async () => {
     const requestId = ++loadSequence.current;
-    if (!establishmentId) {
+    if (!hasEstablishment) {
       setOrders([]);
       setIsLoading(false);
       setHasLoaded(false);
@@ -244,10 +243,7 @@ export default function ServerPages({ page }) {
     setIsLoading(true);
     setError('');
     try {
-      const { data } = await apiRequest(
-        `/establishments/${establishmentId}/orders`,
-        { token: getAccessToken() },
-      );
+      const { data } = await waiterSpaceService.listOrders(getAccessToken());
       if (!Array.isArray(data)) throw new Error('La réponse des commandes est invalide.');
       if (requestId !== loadSequence.current) return;
       setOrders(data.map((order) => normalizeOrder(order)));
@@ -255,87 +251,68 @@ export default function ServerPages({ page }) {
       setLastUpdated(new Date());
     } catch (requestError) {
       if (requestId !== loadSequence.current) return;
-      setError(await explainForbiddenRequest(requestError, establishmentId));
+      setError(explainError(requestError, 'Impossible de charger les commandes.'));
     } finally {
       if (requestId === loadSequence.current) setIsLoading(false);
     }
-  }, [establishmentId]);
+  }, [hasEstablishment]);
 
   const loadHistory = useCallback(async () => {
     const requestId = ++historySequence.current;
-    if (!establishmentId) return;
+    if (!hasEstablishment) return;
     setHistoryLoading(true);
     setError('');
     try {
-      const { data } = await apiRequest(
-        `/establishments/${establishmentId}/orders/history`,
-        { token: getAccessToken() },
-      );
+      const { data } = await waiterSpaceService.history(getAccessToken());
       if (!Array.isArray(data)) throw new Error('La réponse de l’historique est invalide.');
       if (requestId !== historySequence.current) return;
       setHistory(data.map((order) => normalizeOrder(order)));
       setHistoryLoaded(true);
     } catch (requestError) {
       if (requestId !== historySequence.current) return;
-      setError(requestError.message || 'Impossible de charger l’historique.');
+      setError(explainError(requestError, 'Impossible de charger l’historique.'));
     } finally {
       if (requestId === historySequence.current) setHistoryLoading(false);
     }
-  }, [establishmentId]);
+  }, [hasEstablishment]);
 
+  // Le nom de la table est retrouvé à partir des commandes déjà chargées.
   const tableNameById = useCallback((id) => (
-    tables.find((table) => recordId(table) === id)?.tableNumber
-  ), [tables]);
+    ordersRef.current.find((order) => recordId(order.tableId) === id)?.tableName
+  ), []);
 
   const loadTableOrders = useCallback(async () => {
     const requestId = ++tableSequence.current;
-    if (!establishmentId || !selectedTableId) {
+    if (!hasEstablishment || !selectedTableId) {
       setTableOrders([]);
       return;
     }
     setTableLoading(true);
     setError('');
     try {
-      const { data } = await apiRequest(
-        `/establishments/${establishmentId}/orders/tables/${selectedTableId}`,
-        { token: getAccessToken() },
-      );
+      const { data } = await waiterSpaceService.listByTable(selectedTableId, getAccessToken());
       if (!Array.isArray(data)) throw new Error('La réponse des commandes de la table est invalide.');
       if (requestId !== tableSequence.current) return;
       const fallback = tableNameById(selectedTableId);
-      setTableOrders(data.map((order) => normalizeOrder(order, fallback != null ? String(fallback) : undefined)));
+      setTableOrders(data.map((order) => normalizeOrder(order, fallback)));
     } catch (requestError) {
       if (requestId !== tableSequence.current) return;
-      setError(requestError.message || 'Impossible de charger les commandes de cette table.');
+      setError(explainError(requestError, 'Impossible de charger les commandes de cette table.'));
     } finally {
       if (requestId === tableSequence.current) setTableLoading(false);
     }
-  }, [establishmentId, selectedTableId, tableNameById]);
-
-  // Liste des tables (si la route n'est pas accessible au Serveur, on se rabat sur les tables vues dans les commandes).
-  useEffect(() => {
-    if (!establishmentId) return;
-    let cancelled = false;
-    apiRequest(`/establishments/${establishmentId}/tables`, { token: getAccessToken() })
-      .then(({ data }) => {
-        if (!cancelled && Array.isArray(data)) setTables(data);
-      })
-      .catch(() => {});
-    return () => {
-      cancelled = true;
-    };
-  }, [establishmentId]);
+  }, [hasEstablishment, selectedTableId, tableNameById]);
 
   useEffect(() => {
     if (page === 'detail') return undefined;
     loadOrders();
-    if (!establishmentId) return undefined;
+    if (!hasEstablishment) return undefined;
     const timer = window.setInterval(loadOrders, 20000);
     return () => {
       window.clearInterval(timer);
       loadSequence.current += 1;
     };
-  }, [establishmentId, loadOrders, page]);
+  }, [hasEstablishment, loadOrders, page]);
 
   useEffect(() => {
     if (page === 'detail' || tab !== 'history') return;
@@ -348,32 +325,18 @@ export default function ServerPages({ page }) {
   }, [tab, page, loadTableOrders, lastUpdated]);
 
   async function changeStatus(order, action) {
-    if (!establishmentId || !order?.id) return;
+    if (!hasEstablishment || !order?.id) return;
     if (action === 'reject' && !window.confirm(`Refuser la commande ${shortId(order)} ?`)) return;
     setBusyOrderId(order.id);
     setError('');
     setNotice('');
     try {
-      if (action === 'accept' || action === 'reject') {
-        await apiRequest(
-          `/establishments/${establishmentId}/orders/${order.id}/${action}`,
-          { method: 'POST', token: getAccessToken() },
-        );
-      } else {
-        await apiRequest(
-          `/establishments/${establishmentId}/orders/${order.id}/status`,
-          {
-            method: 'PATCH',
-            body: { status: action },
-            token: getAccessToken(),
-          },
-        );
-      }
+      await waiterSpaceService.applyAction(order.id, action, getAccessToken());
       setNotice(actionMessage(order, action));
       await loadOrders();
       if (tab === 'history') await loadHistory();
     } catch (requestError) {
-      setError(requestError.message || 'Impossible de modifier cette commande.');
+      setError(explainError(requestError, 'Impossible de modifier cette commande.'));
     } finally {
       setBusyOrderId('');
     }
@@ -394,11 +357,9 @@ export default function ServerPages({ page }) {
     }));
   }, [orders, search, statusFilter]);
 
+  // Tables déduites des commandes (la liste des tables est réservée au gérant).
   const tableOptions = useMemo(() => {
     const map = new Map();
-    tables.forEach((table) => {
-      if (table?.tableNumber != null) map.set(recordId(table), String(table.tableNumber));
-    });
     orders.forEach((order) => {
       const id = recordId(order.tableId);
       if (id && !map.has(id) && order.tableName !== 'Table indisponible') map.set(id, order.tableName);
@@ -406,7 +367,7 @@ export default function ServerPages({ page }) {
     return [...map.entries()]
       .map(([id, name]) => ({ id, name }))
       .sort((a, b) => a.name.localeCompare(b.name, 'fr', { numeric: true }));
-  }, [tables, orders]);
+  }, [orders]);
 
   const tableOrderCounts = useMemo(() => {
     const counts = new Map();
@@ -422,14 +383,13 @@ export default function ServerPages({ page }) {
   if (page === 'detail') {
     return (
       <ServerOrderDetail
-        establishmentId={establishmentId}
         orderId={orderId}
         onBack={() => navigate('/serveur/commandes')}
       />
     );
   }
 
-  if (!establishmentId) {
+  if (!hasEstablishment) {
     return (
       <>
         <PageHeader eyebrow="Espace Serveur" title="Compte non associé" description="Ce compte ne contient pas d’établissement associé." />
@@ -569,11 +529,13 @@ export default function ServerPages({ page }) {
     );
   }
 
+  const displayName = user?.fullName || user?.name;
+
   return (
     <>
       <PageHeader
         eyebrow={new Intl.DateTimeFormat('fr-TN', { dateStyle: 'full' }).format(new Date())}
-        title={`Bonjour${user?.name ? `, ${user.name}` : ''} 👋`}
+        title={`Bonjour${displayName ? `, ${displayName}` : ''} 👋`}
         description="Suivez les commandes réelles de votre établissement."
         action={(
           <Button onClick={() => navigate('/serveur/commandes')}>
@@ -710,7 +672,7 @@ function FilterPill({ label, count, active, onClick }) {
   );
 }
 
-function ServerOrderDetail({ establishmentId, orderId, onBack }) {
+function ServerOrderDetail({ orderId, onBack }) {
   const [order, setOrder] = useState(null);
   const [isLoading, setIsLoading] = useState(true);
   const [busy, setBusy] = useState(false);
@@ -720,40 +682,37 @@ function ServerOrderDetail({ establishmentId, orderId, onBack }) {
 
   const loadOrder = useCallback(async () => {
     const requestId = ++requestSequence.current;
-    if (!establishmentId || !orderId) {
+    if (!orderId) {
       setOrder(null);
       setIsLoading(false);
-      setError('Commande ou établissement introuvable.');
+      setError('Commande introuvable.');
       return;
     }
     setIsLoading(true);
     setError('');
     try {
-      const { data } = await apiRequest(
-        `/establishments/${establishmentId}/orders/${orderId}`,
-        { token: getAccessToken() },
-      );
+      const { data } = await waiterSpaceService.getOrder(orderId, getAccessToken());
       if (!data || !Array.isArray(data.items)) throw new Error('La réponse de la commande est invalide.');
       if (requestId !== requestSequence.current) return;
       setOrder(normalizeOrder(data));
     } catch (requestError) {
       if (requestId !== requestSequence.current) return;
-      setError(requestError.message || 'Impossible de charger cette commande.');
+      setError(explainError(requestError, 'Impossible de charger cette commande.'));
       setOrder(null);
     } finally {
       if (requestId === requestSequence.current) setIsLoading(false);
     }
-  }, [establishmentId, orderId]);
+  }, [orderId]);
 
   useEffect(() => {
     loadOrder();
-    if (!establishmentId || !orderId) return undefined;
+    if (!orderId) return undefined;
     const timer = window.setInterval(loadOrder, 20000);
     return () => {
       window.clearInterval(timer);
       requestSequence.current += 1;
     };
-  }, [loadOrder, establishmentId, orderId]);
+  }, [loadOrder, orderId]);
 
   async function changeStatus(action) {
     if (!order) return;
@@ -762,25 +721,11 @@ function ServerOrderDetail({ establishmentId, orderId, onBack }) {
     setError('');
     setNotice('');
     try {
-      if (action === 'accept' || action === 'reject') {
-        await apiRequest(
-          `/establishments/${establishmentId}/orders/${order.id}/${action}`,
-          { method: 'POST', token: getAccessToken() },
-        );
-      } else {
-        await apiRequest(
-          `/establishments/${establishmentId}/orders/${order.id}/status`,
-          {
-            method: 'PATCH',
-            body: { status: action },
-            token: getAccessToken(),
-          },
-        );
-      }
+      await waiterSpaceService.applyAction(order.id, action, getAccessToken());
       setNotice(actionMessage(order, action));
       await loadOrder();
     } catch (requestError) {
-      setError(requestError.message || 'Impossible de modifier cette commande.');
+      setError(explainError(requestError, 'Impossible de modifier cette commande.'));
     } finally {
       setBusy(false);
     }

@@ -13,7 +13,7 @@ const navigation = {
     { label: 'Produits', path: 'produits', icon: UtensilsCrossed },
     { label: 'Tables', path: 'tables', icon: Grid2X2 },
     { label: 'QR Codes', path: 'qr-codes', icon: QrCode },
-    { label: 'Commandes', path: 'commandes', icon: ClipboardList },
+    // { label: 'Commandes', path: 'commandes', icon: ClipboardList },
     { label: 'Mon équipe', path: 'equipe', icon: Users },
     { label: 'Abonnement', path: 'abonnement', icon: CreditCard },
   ],
