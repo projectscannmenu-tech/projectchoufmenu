@@ -26,3 +26,8 @@ export const deletePlan = asyncHandler(async (req, res) => {
   const data = await subscriptionPlansService.archivePlan(req.params.planId);
   return sendSuccess(res, { message: 'Subscription plan archived', data });
 });
+
+// subscription-plans.controller.js
+export const listPublicPlans = asyncHandler(async (_req, res) => (
+  sendSuccess(res, { data: await subscriptionPlansService.listPublic() })
+));

@@ -9,6 +9,7 @@ import {
   listAvailablePlans,
   listPlans,
   updatePlan,
+  listPublicPlans,
 } from './subscription-plans.controller.js';
 import {
   createPlanSchema,
@@ -29,3 +30,6 @@ subscriptionPlanRoutes.post('/', validate(createPlanSchema), createPlan);
 subscriptionPlanRoutes.patch('/:planId', validate(updatePlanSchema), updatePlan);
 subscriptionPlanRoutes.delete('/:planId', validate(planIdSchema), deletePlan);
 
+// subscription-plans.routes.js
+export const publicPlanRoutes = Router();
+publicPlanRoutes.get('/', listPublicPlans);
